@@ -176,7 +176,7 @@ mod tests {
     fn boost_rgb_preserves_ratio() {
         let (r, g, b) = boost_rgb(50, 100, 0);
         assert_eq!(g, 255);
-        assert!(r >= 126 && r <= 129, "red should be ~127, got {r}");
+        assert!((126..=129).contains(&r), "red should be ~127, got {r}");
         assert_eq!(b, 0);
     }
 
@@ -266,7 +266,7 @@ mod tests {
     fn highlight_lines_custom_theme() {
         let lines: Vec<String> = vec!["let x = 1;".into()];
         let result = highlight_lines("rust", &lines, ThemeMode::Dark, Some("base16-ocean.dark")).unwrap();
-        assert!(result.len() > 0);
+        assert!(!result.is_empty());
     }
 
     #[test]
