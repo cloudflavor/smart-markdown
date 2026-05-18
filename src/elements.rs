@@ -23,6 +23,9 @@ pub enum MarkdownElement {
         items: Vec<String>,
     },
     Table(TableDef),
+    HtmlBlock {
+        lines: Vec<String>,
+    },
     HorizontalRule,
     BlankLine,
 }

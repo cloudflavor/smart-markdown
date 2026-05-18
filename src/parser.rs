@@ -141,6 +141,25 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
             continue;
         }
 
+        // HTML block
+        if let Some(tag) = is_html_block_start(trimmed) {
+            let mut html_lines = vec![trimmed.to_string()];
+            i += 1;
+            let close = format!("</{}>", tag);
+            while i < lines.len() {
+                let l = lines[i];
+                html_lines.push(l.to_string());
+                if l.to_lowercase().contains(&close) {
+                    i += 1;
+                    break;
+                }
+                if l.trim().is_empty() { i += 1; break; }
+                i += 1;
+            }
+            elements.push(MarkdownElement::HtmlBlock { lines: html_lines });
+            continue;
+        }
+
         // Indented code block (4+ spaces or tab)
         if line.starts_with("    ") || (line.starts_with('\t') && line.len() > 1) {
             let mut code_lines = Vec::new();
@@ -226,6 +245,7 @@ fn resolve_references(elements: &mut Vec<MarkdownElement>, refs: &HashMap<String
             }
             MarkdownElement::CodeBlock { .. }
             | MarkdownElement::Table(..)
+            | MarkdownElement::HtmlBlock { .. }
             | MarkdownElement::HorizontalRule
             | MarkdownElement::BlankLine => continue,
         };
@@ -308,6 +328,24 @@ fn is_horizontal_rule(line: &str) -> bool {
     }
     let all_same = |c: char| cleaned.chars().all(|ch| ch == c);
     all_same('-') || all_same('*') || all_same('_')
+}
+
+fn is_html_block_start(line: &str) -> Option<String> {
+    if !line.starts_with('<') {
+        return None;
+    }
+    let rest = &line[1..];
+    let tag_end = rest.find(|c: char| c == '>' || c.is_whitespace())?;
+    let tag = &rest[..tag_end];
+    let lower = tag.to_lowercase();
+    match lower.as_str() {
+        "div" | "pre" | "table" | "script" | "style" | "section"
+        | "article" | "nav" | "footer" | "header" | "aside" | "main"
+        | "blockquote" | "form" | "fieldset" | "details" | "dialog"
+        | "figure" | "figcaption" | "dl" | "ol" | "ul" | "h1" | "h2"
+        | "h3" | "h4" | "h5" | "h6" => Some(tag.to_string()),
+        _ => None,
+    }
 }
 
 fn is_setext_underline(lines: &[&str], idx: usize) -> bool {

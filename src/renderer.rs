@@ -189,6 +189,7 @@ pub fn render_element(
         MarkdownElement::OrderedList { items, start } => render_ordered_list(items, *start, width),
         MarkdownElement::UnorderedList { items } => render_unordered_list(items, width),
         MarkdownElement::Table(td) => render_table(td, width),
+        MarkdownElement::HtmlBlock { lines } => render_html_block(lines, width),
     }
 }
 
@@ -219,6 +220,13 @@ fn render_heading(level: u8, text: &str, width: usize) -> Vec<String> {
 
 fn render_paragraph(text: &str, width: usize) -> Vec<String> {
     wrap_ansi_words(&render_inline(text), width)
+}
+
+fn render_html_block(lines: &[String], _width: usize) -> Vec<String> {
+    lines.iter().map(|l| {
+        if l.trim().is_empty() { String::new() }
+        else { format!("{DIM}{}{RESET}", l) }
+    }).collect()
 }
 
 fn render_code_block(
