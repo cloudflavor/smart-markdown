@@ -162,10 +162,19 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
         return (String::new(), String::new());
     }
 
-    // Find the last double-newline (blank line) boundary — that's always safe.
-    // Paragraphs, headings, blockquotes, horizontal rules all end at blank lines.
+    // Find the last double-newline (blank line) boundary — safe for most elements,
+    // but must not split a table (header|sep\n\ndata would emit a zero-row table, then
+    // orphan the data rows).
     if let Some(pos) = text.rfind("\n\n") {
-        return (text[..pos].to_string(), trim_leading_newlines(&text[pos + 2..]));
+        let prefix = &text[..pos];
+        let suffix = &text[pos + 2..];
+        if let Some(last_line) = prefix.lines().last()
+            && is_table_separator(last_line.trim())
+            && suffix.lines().next().is_some_and(|l| l.trim().starts_with('|'))
+        {
+            return (String::new(), text.to_string());
+        }
+        return (prefix.to_string(), trim_leading_newlines(suffix));
     }
 
     // Check for completed fenced code block (``` or ~~~).
@@ -192,22 +201,14 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
     }
 
     // Check for table. A table has: header line, separator line, then rows.
-    // It's complete when a non-table, non-empty line appears after rows,
-    // or when it has at least one data row and the buffer ends.
+    // It's complete when a terminator follows data rows.
     if let Some(table_end) = find_complete_table_end(&lines) {
-        if table_end <= lines.len() {
-            let end_pos = if table_end == lines.len() {
-                text.len()
-            } else {
-                text
-                    .char_indices()
-                    .nth(text.lines().take(table_end).map(|l| l.len() + 1).sum::<usize>().saturating_sub(1))
-                    .map(|(idx, _)| idx)
-                    .unwrap_or(text.len())
-            };
-            return (text[..end_pos].to_string(), trim_leading_newlines(&text[end_pos..]));
-        }
-        return (String::new(), text.to_string());
+        let end_pos = text
+            .char_indices()
+            .nth(text.lines().take(table_end).map(|l| l.len() + 1).sum::<usize>().saturating_sub(1))
+            .map(|(idx, _)| idx)
+            .unwrap_or(text.len());
+        return (text[..end_pos].to_string(), trim_leading_newlines(&text[end_pos..]));
     }
 
     // Guard: incomplete table — header + separator detected but find_complete_table_end
@@ -383,6 +384,17 @@ fn trim_leading_newlines(s: &str) -> String {
     s.trim_start_matches('\n').to_string()
 }
 
+fn is_table_separator(line: &str) -> bool {
+    let l = line.trim();
+    if !l.starts_with('|') || !l.ends_with('|') {
+        return false;
+    }
+    l.chars()
+        .filter(|&c| c != ' ' && c != '|' && c != '-' && c != ':')
+        .count()
+        == 0
+}
+
 fn find_complete_table_end(lines: &[&str]) -> Option<usize> {
     if lines.len() < 2 {
         return None;
@@ -403,12 +415,16 @@ fn find_complete_table_end(lines: &[&str]) -> Option<usize> {
         return None;
     }
     let header_cols = header.split('|').filter(|s| !s.is_empty()).count();
-    let mut data_row_count = 0;
+    let mut seen_data = false;
     for (i, tmp) in lines.iter().enumerate().skip(2) {
         let tmp = tmp.trim();
         if tmp.is_empty() {
-            return Some(i + 1);
+            if seen_data {
+                return Some(i + 1);
+            }
+            continue;
         }
+        seen_data = true;
         if !tmp.starts_with('|') || !tmp.ends_with('|') {
             return Some(i);
         }
@@ -416,13 +432,8 @@ fn find_complete_table_end(lines: &[&str]) -> Option<usize> {
         if cols != header_cols {
             return Some(i);
         }
-        data_row_count += 1;
     }
-    if data_row_count > 0 {
-        Some(lines.len())
-    } else {
-        None
-    }
+    None
 }
 
 fn find_complete_definition_list_end(lines: &[&str]) -> Option<usize> {
@@ -698,7 +709,8 @@ mod tests {
     #[test]
     fn test_stream_renderer_table() {
         let mut sr = StreamRenderer::new(80, ThemeMode::Dark);
-        let lines = sr.push("| a | b |\n|---|---|\n| 1 | 2 |\n");
+        sr.push("| a | b |\n|---|---|\n| 1 | 2 |\n");
+        let lines = sr.flush_remaining();
         assert!(!lines.is_empty());
         assert!(lines.iter().any(|l| l.contains('│') || l.contains('+')));
     }
@@ -706,7 +718,8 @@ mod tests {
     #[test]
     fn test_stream_renderer_ascii_borders() {
         let mut sr = StreamRenderer::new(80, ThemeMode::Dark).with_ascii_table_borders(true);
-        let lines = sr.push("| a | b |\n|---|---|\n| 1 | 2 |\n");
+        sr.push("| a | b |\n|---|---|\n| 1 | 2 |\n");
+        let lines = sr.flush_remaining();
         assert!(lines.iter().any(|l| l.contains('+')));
     }
 
