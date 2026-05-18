@@ -2,6 +2,12 @@
 name = "smart-markdown"
 version = "0.1.0"
 edition = "2024"
+authors = ["Victor Palade <victor@cloudflavor.io>"]
+description = "Parse and render Markdown to ANSI-styled terminal output with live in-place refresh"
+license = "Apache-2.0"
+repository = "https://github.com/cloudflavor/smart-markdown"
+homepage = "https://cloudflavor.io"
+documentation = "https://docs.rs/smart-markdown"
 
 [dependencies]
 terminal_size = "0.4"
