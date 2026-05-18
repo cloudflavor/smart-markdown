@@ -150,19 +150,16 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
                 elements.push(MarkdownElement::UnorderedList { items: nitems, depth: 1 });
             }
 
-            while i < lines.len() {
-                if let Some(_start) = is_ordered_list_item_nested(lines[i]) {
-                    let mut nitems = Vec::new();
-                    while i < lines.len() {
-                        let l = lines[i];
-                        if is_ordered_list_item_nested(l).is_none() { break; }
-                        nitems.push(strip_list_marker(&l[4..]).to_string());
-                        i += 1;
-                    }
-                    elements.push(MarkdownElement::OrderedList { items: nitems, start: 1, depth: 1 });
-                    break;
+            if i < lines.len()
+                && let Some(_start) = is_ordered_list_item_nested(lines[i]) {
+                let mut nitems = Vec::new();
+                while i < lines.len() {
+                    let l = lines[i];
+                    if is_ordered_list_item_nested(l).is_none() { break; }
+                    nitems.push(strip_list_marker(&l[4..]).to_string());
+                    i += 1;
                 }
-                break;
+                elements.push(MarkdownElement::OrderedList { items: nitems, start: 1, depth: 1 });
             }
             continue;
         }
@@ -191,19 +188,16 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
                 elements.push(MarkdownElement::UnorderedList { items: nitems, depth: 1 });
             }
 
-            while i < lines.len() {
-                if let Some(_start) = is_ordered_list_item_nested(lines[i]) {
-                    let mut nitems = Vec::new();
-                    while i < lines.len() {
-                        let l = lines[i];
-                        if is_ordered_list_item_nested(l).is_none() { break; }
-                        nitems.push(strip_list_marker(&l[4..]).to_string());
-                        i += 1;
-                    }
-                    elements.push(MarkdownElement::OrderedList { items: nitems, start: 1, depth: 1 });
-                    break;
+            if i < lines.len()
+                && let Some(_start) = is_ordered_list_item_nested(lines[i]) {
+                let mut nitems = Vec::new();
+                while i < lines.len() {
+                    let l = lines[i];
+                    if is_ordered_list_item_nested(l).is_none() { break; }
+                    nitems.push(strip_list_marker(&l[4..]).to_string());
+                    i += 1;
                 }
-                break;
+                elements.push(MarkdownElement::OrderedList { items: nitems, start: 1, depth: 1 });
             }
             continue;
         }
