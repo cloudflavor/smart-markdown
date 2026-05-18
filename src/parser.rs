@@ -103,14 +103,13 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
         }
 
         // Table
-        if trimmed.starts_with('|') && trimmed.ends_with('|') {
-            if let Some(table) = try_parse_table(&lines, i) {
+        if trimmed.starts_with('|') && trimmed.ends_with('|')
+            && let Some(table) = try_parse_table(&lines, i) {
                 let row_count = table.rows.len();
                 elements.push(MarkdownElement::Table(table));
                 i += row_count + 2;
                 continue;
             }
-        }
 
         // Task list
         if is_task_list_item(trimmed) {
@@ -365,16 +364,16 @@ fn resolve_refs_in_text(text: &mut String, refs: &HashMap<String, String>) {
     let mut result = String::new();
     let mut i = 0;
     while i < chars.len() {
-        if chars[i] == '[' {
-            if let Some(end_b) = find_char(&chars, i + 1, ']') {
+        if chars[i] == '['
+            && let Some(end_b) = find_char(&chars, i + 1, ']') {
                 let inner: String = chars[i + 1..end_b].iter().collect();
                 if inner.contains('[') || inner.contains('(') {
                     result.push('[');
                     i += 1;
                     continue;
                 }
-                if end_b + 1 < chars.len() && chars[end_b + 1] == '[' {
-                    if let Some(end_r) = find_char(&chars, end_b + 2, ']') {
+                if end_b + 1 < chars.len() && chars[end_b + 1] == '['
+                    && let Some(end_r) = find_char(&chars, end_b + 2, ']') {
                         let ref_label: String = chars[end_b + 2..end_r].iter().collect();
                         let label = if ref_label.is_empty() { &inner } else { &ref_label };
                         let label_norm = label.to_lowercase();
@@ -384,12 +383,10 @@ fn resolve_refs_in_text(text: &mut String, refs: &HashMap<String, String>) {
                             continue;
                         }
                     }
-                }
                 result.push('[');
                 i += 1;
                 continue;
             }
-        }
         result.push(chars[i]);
         i += 1;
     }

@@ -342,6 +342,14 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
         }
     }
 
+    // Guard: single-line table header — looks like table row start, buffer for future chunks
+    if lines.len() == 1 {
+        let trimmed = lines[0].trim();
+        if trimmed.starts_with('|') && trimmed.ends_with('|') {
+            return (String::new(), text.to_string());
+        }
+    }
+
     // If the text ends with a newline, it's a complete paragraph or set of paragraphs
     if text.ends_with('\n') {
         return (text.to_string(), String::new());
@@ -352,11 +360,10 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
     if let Some(last_nl) = text.rfind('\n') {
         let prefix = &text[..last_nl];
         let pre_lines: Vec<&str> = prefix.lines().collect();
-        if let Some(pre_last) = pre_lines.last() {
-            if is_standalone_line(pre_last) {
+        if let Some(pre_last) = pre_lines.last()
+            && is_standalone_line(pre_last) {
                 return (text[..last_nl + 1].to_string(), text[last_nl + 1..].to_string());
             }
-        }
     }
 
     // Buffer the text — more may arrive that belongs to the same paragraph
@@ -501,7 +508,7 @@ fn find_complete_list_end(lines: &[&str]) -> Option<usize> {
     let is_unordered = first.starts_with("* ") || first.starts_with("- ") || first.starts_with("+ ");
     let is_task = first.starts_with("- [ ] ") || first.starts_with("- [x] ") || first.starts_with("- [X] ")
         || first.starts_with("* [ ] ") || first.starts_with("* [x] ") || first.starts_with("* [X] ");
-    let is_ordered = first.find(". ").map_or(false, |pos| first[..pos].parse::<u64>().is_ok());
+    let is_ordered = first.find(". ").is_some_and(|pos| first[..pos].parse::<u64>().is_ok());
 
     if !is_unordered && !is_task && !is_ordered {
         return None;
@@ -521,11 +528,10 @@ fn find_complete_list_end(lines: &[&str]) -> Option<usize> {
                 return Some(i);
             }
         }
-        if is_ordered {
-            if tmp.find(". ").map_or(true, |pos| tmp[..pos].parse::<u64>().is_err()) {
+        if is_ordered
+            && tmp.find(". ").is_none_or(|pos| tmp[..pos].parse::<u64>().is_err()) {
                 return Some(i);
             }
-        }
     }
     None
 }
@@ -592,7 +598,7 @@ fn is_any_list_item(line: &str) -> bool {
         return true;
     }
     // Ordered
-    l.find(". ").map_or(false, |pos| l[..pos].parse::<u64>().is_ok())
+    l.find(". ").is_some_and(|pos| l[..pos].parse::<u64>().is_ok())
 }
 
 fn is_footnote_line(line: &str) -> bool {
@@ -601,7 +607,7 @@ fn is_footnote_line(line: &str) -> bool {
         return false;
     }
     let close = l.find("]:");
-    close.map_or(false, |c| c > 2)
+    close.is_some_and(|c| c > 2)
 }
 
 #[cfg(test)]

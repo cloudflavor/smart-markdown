@@ -130,69 +130,60 @@ fn render_inline(text: &str) -> String {
             out.push(chars[i + 1]);
             i += 2; continue;
         }
-        if i + 1 < len && chars[i] == '*' && chars[i + 1] == '*' {
-            if let Some(end) = find_closer(&chars, i + 2, "**") {
+        if i + 1 < len && chars[i] == '*' && chars[i + 1] == '*'
+            && let Some(end) = find_closer(&chars, i + 2, "**") {
                 let inner = render_inline(&chars[i + 2..end].iter().collect::<String>());
                 out.push_str(BOLD); out.push_str(&inner); out.push_str(RESET);
                 i = end + 2; continue;
             }
-        }
-        if i + 1 < len && chars[i] == '_' && chars[i + 1] == '_' {
-            if let Some(end) = find_closer(&chars, i + 2, "__") {
+        if i + 1 < len && chars[i] == '_' && chars[i + 1] == '_'
+            && let Some(end) = find_closer(&chars, i + 2, "__") {
                 let inner = render_inline(&chars[i + 2..end].iter().collect::<String>());
                 out.push_str(BOLD); out.push_str(&inner); out.push_str(RESET);
                 i = end + 2; continue;
             }
-        }
-        if chars[i] == '*' && (i + 1 >= len || chars[i + 1] != '*') && (i == 0 || chars[i - 1] != '*') {
-            if let Some(end) = find_single_closer(&chars, i + 1, '*') {
+        if chars[i] == '*' && (i + 1 >= len || chars[i + 1] != '*') && (i == 0 || chars[i - 1] != '*')
+            && let Some(end) = find_single_closer(&chars, i + 1, '*') {
                 let inner = render_inline(&chars[i + 1..end].iter().collect::<String>());
                 out.push_str(ITALIC); out.push_str(&inner); out.push_str(RESET);
                 i = end + 1; continue;
             }
-        }
-        if chars[i] == '_' && (i + 1 >= len || chars[i + 1] != '_') && (i == 0 || chars[i - 1] != '_') {
-            if let Some(end) = find_single_closer(&chars, i + 1, '_') {
+        if chars[i] == '_' && (i + 1 >= len || chars[i + 1] != '_') && (i == 0 || chars[i - 1] != '_')
+            && let Some(end) = find_single_closer(&chars, i + 1, '_') {
                 let inner = render_inline(&chars[i + 1..end].iter().collect::<String>());
                 out.push_str(ITALIC); out.push_str(&inner); out.push_str(RESET);
                 i = end + 1; continue;
             }
-        }
-        if i + 1 < len && chars[i] == '=' && chars[i + 1] == '=' {
-            if let Some(end) = find_closer(&chars, i + 2, "==") {
+        if i + 1 < len && chars[i] == '=' && chars[i + 1] == '='
+            && let Some(end) = find_closer(&chars, i + 2, "==") {
                 let inner = render_inline(&chars[i + 2..end].iter().collect::<String>());
                 out.push_str(INVERSE); out.push_str(&inner); out.push_str(RESET);
                 i = end + 2; continue;
             }
-        }
-        if chars[i] == '^' && (i == 0 || chars[i - 1] != '^') {
-            if let Some(end) = find_single_closer(&chars, i + 1, '^') {
+        if chars[i] == '^' && (i == 0 || chars[i - 1] != '^')
+            && let Some(end) = find_single_closer(&chars, i + 1, '^') {
                 let inner: String = chars[i + 1..end].iter().collect();
                 out.push_str("{^"); out.push_str(&inner); out.push('}');
                 i = end + 1; continue;
             }
-        }
-        if i + 1 < len && chars[i] == '~' && chars[i + 1] == '~' {
-            if let Some(end) = find_closer(&chars, i + 2, "~~") {
+        if i + 1 < len && chars[i] == '~' && chars[i + 1] == '~'
+            && let Some(end) = find_closer(&chars, i + 2, "~~") {
                 let inner = render_inline(&chars[i + 2..end].iter().collect::<String>());
                 out.push_str(STRIKE); out.push_str(&inner); out.push_str(RESET);
                 i = end + 2; continue;
             }
-        }
-        if chars[i] == '~' && (i + 1 >= len || chars[i + 1] != '~') && (i == 0 || chars[i - 1] != '~') {
-            if let Some(end) = find_single_closer(&chars, i + 1, '~') {
+        if chars[i] == '~' && (i + 1 >= len || chars[i + 1] != '~') && (i == 0 || chars[i - 1] != '~')
+            && let Some(end) = find_single_closer(&chars, i + 1, '~') {
                 let inner: String = chars[i + 1..end].iter().collect();
                 out.push_str("{_"); out.push_str(&inner); out.push('}');
                 i = end + 1; continue;
             }
-        }
-        if chars[i] == '$' {
-            if let Some(end) = find_single_closer(&chars, i + 1, '$') {
+        if chars[i] == '$'
+            && let Some(end) = find_single_closer(&chars, i + 1, '$') {
                 let inner: String = chars[i + 1..end].iter().collect();
                 out.push_str(DIM); out.push_str(&inner); out.push_str(RESET);
                 i = end + 1; continue;
             }
-        }
         if chars[i] == ':' {
             let rest: String = chars[i..].iter().collect();
             if let Some((shortcode, emoji)) = resolve_emoji(&rest) {
@@ -200,36 +191,29 @@ fn render_inline(text: &str) -> String {
                 i += shortcode.len(); continue;
             }
         }
-        if chars[i] == '`' {
-            if let Some(end) = find_single_closer(&chars, i + 1, '`') {
+        if chars[i] == '`'
+            && let Some(end) = find_single_closer(&chars, i + 1, '`') {
                 let inner: String = chars[i + 1..end].iter().collect();
                 out.push_str(INVERSE); out.push(' '); out.push_str(inner.trim()); out.push(' '); out.push_str(RESET);
                 i = end + 1; continue;
             }
-        }
-        if chars[i] == '!' && i + 1 < len && chars[i + 1] == '[' {
-            if let Some(end_b) = find_single_closer(&chars, i + 2, ']') {
-                if end_b + 1 < len && chars[end_b + 1] == '(' {
-                    if let Some(end_p) = find_single_closer(&chars, end_b + 2, ')') {
+        if chars[i] == '!' && i + 1 < len && chars[i + 1] == '['
+            && let Some(end_b) = find_single_closer(&chars, i + 2, ']')
+                && end_b + 1 < len && chars[end_b + 1] == '('
+                    && let Some(end_p) = find_single_closer(&chars, end_b + 2, ')') {
                         let inner: String = chars[i + 2..end_b].iter().collect();
                         let alt = if inner.is_empty() { "img".to_string() } else { inner };
-                        out.push_str(DIM); out.push_str("[img: "); out.push_str(&alt); out.push_str("]"); out.push_str(RESET);
+                        out.push_str(DIM); out.push_str("[img: "); out.push_str(&alt); out.push(']'); out.push_str(RESET);
                         i = end_p + 1; continue;
                     }
-                }
-            }
-        }
-        if chars[i] == '[' {
-            if let Some(end_b) = find_single_closer(&chars, i + 1, ']') {
-                if end_b + 1 < len && chars[end_b + 1] == '(' {
-                    if let Some(end_p) = find_single_closer(&chars, end_b + 2, ')') {
+        if chars[i] == '['
+            && let Some(end_b) = find_single_closer(&chars, i + 1, ']')
+                && end_b + 1 < len && chars[end_b + 1] == '('
+                    && let Some(end_p) = find_single_closer(&chars, end_b + 2, ')') {
                         let inner = render_inline(&chars[i + 1..end_b].iter().collect::<String>());
                         out.push_str(UNDERLINE); out.push_str(&inner); out.push_str(RESET);
                         i = end_p + 1; continue;
                     }
-                }
-            }
-        }
         if chars[i] == '<' {
             let rest: String = chars[i + 1..].iter().collect();
             if let Some(end) = rest.find('>') {
@@ -255,7 +239,7 @@ fn find_closer(chars: &[char], start: usize, pat: &str) -> Option<usize> {
     let p: Vec<char> = pat.chars().collect();
     let pl = p.len();
     let mut i = start;
-    while i + pl <= chars.len() { if &chars[i..i + pl] == &p[..] { return Some(i); } i += 1; }
+    while i + pl <= chars.len() { if chars[i..i + pl] == p[..] { return Some(i); } i += 1; }
     None
 }
 
@@ -388,11 +372,10 @@ fn render_code_block(
     if lines.is_empty() { return vec![]; }
 
     #[cfg(feature = "syntax-highlight")]
-    if let Some(lang) = language {
-        if let Some(hl) = crate::highlight::highlight_lines(lang, lines, theme_mode, code_theme) {
+    if let Some(lang) = language
+        && let Some(hl) = crate::highlight::highlight_lines(lang, lines, theme_mode, code_theme) {
             return hl;
         }
-    }
 
     let _ = language;
     lines.iter().map(|l| format!("  {l}")).collect()

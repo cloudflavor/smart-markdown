@@ -52,14 +52,14 @@ impl ThemeMode {
 ///
 /// Contains syntax definitions for all languages supported by syntect.
 pub fn syntax_set() -> &'static SyntaxSet {
-    SYNTAX_SET.get_or_init(|| SyntaxSet::load_defaults_newlines())
+    SYNTAX_SET.get_or_init(SyntaxSet::load_defaults_newlines)
 }
 
 /// Returns the global theme set (lazy-initialized).
 ///
 /// Contains the seven bundled color themes.
 pub fn themes() -> &'static ThemeSet {
-    THEME_SET.get_or_init(|| ThemeSet::load_defaults())
+    THEME_SET.get_or_init(ThemeSet::load_defaults)
 }
 
 /// Lists the names of all available syntax highlighting themes.
@@ -75,11 +75,10 @@ pub fn list_themes() -> Vec<&'static str> {
 }
 
 fn resolve_theme(theme_mode: ThemeMode, custom: Option<&str>) -> &Theme {
-    if let Some(name) = custom {
-        if let Some(theme) = themes().themes.get(name) {
+    if let Some(name) = custom
+        && let Some(theme) = themes().themes.get(name) {
             return theme;
         }
-    }
     let resolved = match theme_mode {
         ThemeMode::Auto => ThemeMode::detect(),
         other => other,
