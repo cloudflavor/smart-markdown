@@ -192,21 +192,26 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
     }
 
     // Check for table. A table has: header line, separator line, then rows.
-    // It's complete when a non-table, non-empty line appears after rows.
+    // It's complete when a non-table, non-empty line appears after rows,
+    // or when it has at least one data row and the buffer ends.
     if let Some(table_end) = find_complete_table_end(&lines) {
-        if table_end < lines.len() {
-            let end_pos = text
-                .char_indices()
-                .nth(text.lines().take(table_end).map(|l| l.len() + 1).sum::<usize>().saturating_sub(1))
-                .map(|(idx, _)| idx)
-                .unwrap_or(text.len());
+        if table_end <= lines.len() {
+            let end_pos = if table_end == lines.len() {
+                text.len()
+            } else {
+                text
+                    .char_indices()
+                    .nth(text.lines().take(table_end).map(|l| l.len() + 1).sum::<usize>().saturating_sub(1))
+                    .map(|(idx, _)| idx)
+                    .unwrap_or(text.len())
+            };
             return (text[..end_pos].to_string(), trim_leading_newlines(&text[end_pos..]));
         }
-        // All lines are part of the table — don't split
         return (String::new(), text.to_string());
     }
 
-    // Guard: incomplete table — header + separator present but no data rows yet
+    // Guard: incomplete table — header + separator detected but find_complete_table_end
+    // found no terminator (blank line or non-table line). Buffer everything unconditionally.
     if lines.len() >= 2
         && lines[0].trim().starts_with('|')
         && lines[0].trim().ends_with('|')
@@ -220,10 +225,7 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
             .count()
             == 0;
         if is_separator {
-            let data_lines = lines.iter().skip(2).filter(|l| !l.trim().is_empty()).count();
-            if data_lines == 0 {
-                return (String::new(), text.to_string());
-            }
+            return (String::new(), text.to_string());
         }
     }
 
@@ -393,25 +395,27 @@ fn find_complete_table_end(lines: &[&str]) -> Option<usize> {
     if !is_sep {
         return None;
     }
-    // Count header columns to know expected column count
     let header_cols = header.split('|').filter(|s| !s.is_empty()).count();
+    let mut data_row_count = 0;
     for i in 2..lines.len() {
         let tmp = lines[i].trim();
         if tmp.is_empty() {
-            // blank line ends the table
             return Some(i + 1);
         }
         if !tmp.starts_with('|') || !tmp.ends_with('|') {
-            // non-table line ends the table
             return Some(i);
         }
         let cols = tmp.split('|').filter(|s| !s.is_empty()).count();
         if cols != header_cols {
             return Some(i);
         }
+        data_row_count += 1;
     }
-    // If we've processed all lines and they're all table rows, the table isn't complete yet
-    None
+    if data_row_count > 0 {
+        Some(lines.len())
+    } else {
+        None
+    }
 }
 
 fn find_complete_definition_list_end(lines: &[&str]) -> Option<usize> {
