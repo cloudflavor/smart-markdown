@@ -174,9 +174,9 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
         let first = lines[0];
         if (first.starts_with("```") || first.starts_with("~~~")) && first.len() >= 3 {
             let fence = &first[..3];
-            for i in 1..lines.len() {
-                if lines[i].trim().starts_with(fence) && lines[i].trim().len() >= 3
-                    && lines[i].trim().chars().take(3).all(|c| c == fence.chars().next().unwrap())
+            for (i, line) in lines.iter().enumerate().skip(1) {
+                if line.trim().starts_with(fence) && line.trim().len() >= 3
+                    && line.trim().chars().take(3).all(|c| c == fence.chars().next().unwrap())
                 {
                     let end_pos = text
                         .char_indices()
@@ -404,8 +404,8 @@ fn find_complete_table_end(lines: &[&str]) -> Option<usize> {
     }
     let header_cols = header.split('|').filter(|s| !s.is_empty()).count();
     let mut data_row_count = 0;
-    for i in 2..lines.len() {
-        let tmp = lines[i].trim();
+    for (i, tmp) in lines.iter().enumerate().skip(2) {
+        let tmp = tmp.trim();
         if tmp.is_empty() {
             return Some(i + 1);
         }
@@ -474,11 +474,11 @@ fn find_complete_html_block_end(lines: &[&str]) -> Option<usize> {
         return None;
     }
     let close = format!("</{}>", tag);
-    for i in 1..lines.len() {
-        if lines[i].to_lowercase().contains(&close) {
+    for (i, line) in lines.iter().enumerate().skip(1) {
+        if line.to_lowercase().contains(&close) {
             return Some(i + 1);
         }
-        if lines[i].trim().is_empty() {
+        if line.trim().is_empty() {
             return Some(i + 1);
         }
     }
@@ -487,11 +487,10 @@ fn find_complete_html_block_end(lines: &[&str]) -> Option<usize> {
 
 fn find_complete_indented_code_end(lines: &[&str]) -> Option<usize> {
     let first = lines[0];
-    if !first.starts_with("    ") && !(first.starts_with('\t') && first.len() > 1) {
+    if !(first.starts_with("    ") || first.starts_with('\t') && first.len() > 1) {
         return None;
     }
-    for i in 1..lines.len() {
-        let l = lines[i];
+    for (i, l) in lines.iter().enumerate().skip(1) {
         if l.starts_with("    ") || (l.starts_with('\t') && l.len() > 1) {
             continue;
         }
@@ -514,8 +513,8 @@ fn find_complete_list_end(lines: &[&str]) -> Option<usize> {
         return None;
     }
 
-    for i in 1..lines.len() {
-        let tmp = lines[i].trim();
+    for (i, tmp) in lines.iter().enumerate().skip(1) {
+        let tmp = tmp.trim();
         if tmp.is_empty() {
             return Some(i + 1);
         }
@@ -545,8 +544,7 @@ fn find_complete_footnote_end(lines: &[&str]) -> Option<usize> {
     if close_br <= 2 {
         return None;
     }
-    for i in 1..lines.len() {
-        let tmp = lines[i];
+    for (i, tmp) in lines.iter().enumerate().skip(1) {
         if tmp.trim().is_empty() {
             // blank line ends footnote
             return Some(i + 1);

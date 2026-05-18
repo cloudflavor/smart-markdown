@@ -323,7 +323,7 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
     elements
 }
 
-fn resolve_references(elements: &mut Vec<MarkdownElement>, refs: &HashMap<String, String>) {
+fn resolve_references(elements: &mut [MarkdownElement], refs: &HashMap<String, String>) {
     if refs.is_empty() {
         return;
     }
