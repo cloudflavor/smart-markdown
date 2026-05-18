@@ -186,8 +186,8 @@ pub fn render_element(
         MarkdownElement::Paragraph { text } => render_paragraph(text, width),
         MarkdownElement::CodeBlock { language, lines } => render_code_block(lines, language, width, theme_mode, code_theme),
         MarkdownElement::Blockquote { text } => render_blockquote(text, width),
-        MarkdownElement::OrderedList { items, start } => render_ordered_list(items, *start, width),
-        MarkdownElement::UnorderedList { items } => render_unordered_list(items, width),
+        MarkdownElement::OrderedList { items, start, depth } => render_ordered_list(items, *start, width, *depth),
+        MarkdownElement::UnorderedList { items, depth } => render_unordered_list(items, width, *depth),
         MarkdownElement::Table(td) => render_table(td, width),
         MarkdownElement::HtmlBlock { lines } => render_html_block(lines, width),
     }
@@ -256,29 +256,33 @@ fn render_blockquote(text: &str, width: usize) -> Vec<String> {
         .collect()
 }
 
-fn render_ordered_list(items: &[String], start: u64, width: usize) -> Vec<String> {
+fn render_ordered_list(items: &[String], start: u64, width: usize, depth: u8) -> Vec<String> {
+    let indent = 4 * depth as usize;
     let last = start + items.len() as u64 - 1;
     let pw = last.to_string().len() + 2;
-    let cw = width.saturating_sub(pw);
+    let cw = width.saturating_sub(pw + indent);
+    let prefix_indent = " ".repeat(indent);
     let mut out = Vec::new();
     for (idx, item) in items.iter().enumerate() {
         let num = start + idx as u64;
-        let prefix = format!("{num}. ");
+        let prefix = format!("{prefix_indent}{num}. ");
         for (wi, line) in wrap_ansi_words(&render_inline(item), cw).iter().enumerate() {
             if wi == 0 { out.push(format!("{prefix}{line}")); }
-            else { out.push(format!("{}{}", " ".repeat(pw), line)); }
+            else { out.push(format!("{}{prefix_indent}{}", " ".repeat(pw), line)); }
         }
     }
     out
 }
 
-fn render_unordered_list(items: &[String], width: usize) -> Vec<String> {
-    let cw = width.saturating_sub(2);
+fn render_unordered_list(items: &[String], width: usize, depth: u8) -> Vec<String> {
+    let indent = 4 * depth as usize;
+    let cw = width.saturating_sub(2 + indent);
+    let prefix_indent = " ".repeat(indent);
     let mut out = Vec::new();
     for item in items {
         for (wi, line) in wrap_ansi_words(&render_inline(item), cw).iter().enumerate() {
-            if wi == 0 { out.push(format!("• {line}")); }
-            else { out.push(format!("  {line}")); }
+            if wi == 0 { out.push(format!("{prefix_indent}• {line}")); }
+            else { out.push(format!("{prefix_indent}  {line}")); }
         }
     }
     out
@@ -422,8 +426,8 @@ mod tests {
     #[test] fn render_heading_h5() { assert!(render_element(&MarkdownElement::Heading{level:5,text:"S".into()},40,ThemeMode::Dark,None)[0].contains("▿")); }
     #[test] fn render_heading_h6() { assert!(render_element(&MarkdownElement::Heading{level:6,text:"S".into()},40,ThemeMode::Dark,None)[0].contains("·")); }
     #[test] fn render_blockquote() { assert!(render_element(&MarkdownElement::Blockquote{text:"q".into()},40,ThemeMode::Dark,None)[0].starts_with("│ ")); }
-    #[test] fn render_unordered_list_single() { assert!(render_element(&MarkdownElement::UnorderedList{items:vec!["i".into()]},40,ThemeMode::Dark,None)[0].starts_with("• ")); }
-    #[test] fn render_ordered_list() { let r = render_element(&MarkdownElement::OrderedList{items:vec!["a".into(),"b".into()],start:1},40,ThemeMode::Dark,None); assert!(r[0].starts_with("1. ")); assert!(r[1].starts_with("2. ")); }
+    #[test] fn render_unordered_list_single() { assert!(render_element(&MarkdownElement::UnorderedList{items:vec!["i".into()],depth:0},40,ThemeMode::Dark,None)[0].starts_with("• ")); }
+    #[test] fn render_ordered_list() { let r = render_element(&MarkdownElement::OrderedList{items:vec!["a".into(),"b".into()],start:1,depth:0},40,ThemeMode::Dark,None); assert!(r[0].starts_with("1. ")); assert!(r[1].starts_with("2. ")); }
     #[test] fn render_code_block_no_lang() { assert_eq!(render_element(&MarkdownElement::CodeBlock{language:None,lines:vec!["x".into()]},80,ThemeMode::Dark,None), vec!["  x"]); }
     #[test] fn render_code_block_empty() { assert!(render_element(&MarkdownElement::CodeBlock{language:None,lines:vec![]},80,ThemeMode::Dark,None).is_empty()); }
     #[test] fn render_table_simple() { let td = TableDef{headers:vec!["a".into()],alignments:vec![Alignment::Left],rows:vec![vec!["1".into()]]}; let r = render_element(&MarkdownElement::Table(td),80,ThemeMode::Dark,None); assert!(r[0].contains("┌")); assert!(r.last().unwrap().contains("└")); }

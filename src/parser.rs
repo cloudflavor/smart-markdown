@@ -122,7 +122,33 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
                 items.push(strip_list_marker(l.trim()).to_string());
                 i += 1;
             }
-            elements.push(MarkdownElement::UnorderedList { items });
+            elements.push(MarkdownElement::UnorderedList { items, depth: 0 });
+
+            while i < lines.len() && is_unordered_list_item_nested(lines[i]) {
+                let mut nitems = Vec::new();
+                while i < lines.len() {
+                    let l = lines[i];
+                    if !is_unordered_list_item_nested(l) { break; }
+                    nitems.push(strip_list_marker(&l[4..]).to_string());
+                    i += 1;
+                }
+                elements.push(MarkdownElement::UnorderedList { items: nitems, depth: 1 });
+            }
+
+            while i < lines.len() {
+                if let Some(_start) = is_ordered_list_item_nested(lines[i]) {
+                    let mut nitems = Vec::new();
+                    while i < lines.len() {
+                        let l = lines[i];
+                        if is_ordered_list_item_nested(l).is_none() { break; }
+                        nitems.push(strip_list_marker(&l[4..]).to_string());
+                        i += 1;
+                    }
+                    elements.push(MarkdownElement::OrderedList { items: nitems, start: 1, depth: 1 });
+                    break;
+                }
+                break;
+            }
             continue;
         }
 
@@ -137,7 +163,33 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
                 items.push(strip_list_marker(l.trim()).to_string());
                 i += 1;
             }
-            elements.push(MarkdownElement::OrderedList { items, start });
+            elements.push(MarkdownElement::OrderedList { items, start, depth: 0 });
+
+            while i < lines.len() && is_unordered_list_item_nested(lines[i]) {
+                let mut nitems = Vec::new();
+                while i < lines.len() {
+                    let l = lines[i];
+                    if !is_unordered_list_item_nested(l) { break; }
+                    nitems.push(strip_list_marker(&l[4..]).to_string());
+                    i += 1;
+                }
+                elements.push(MarkdownElement::UnorderedList { items: nitems, depth: 1 });
+            }
+
+            while i < lines.len() {
+                if let Some(_start) = is_ordered_list_item_nested(lines[i]) {
+                    let mut nitems = Vec::new();
+                    while i < lines.len() {
+                        let l = lines[i];
+                        if is_ordered_list_item_nested(l).is_none() { break; }
+                        nitems.push(strip_list_marker(&l[4..]).to_string());
+                        i += 1;
+                    }
+                    elements.push(MarkdownElement::OrderedList { items: nitems, start: 1, depth: 1 });
+                    break;
+                }
+                break;
+            }
             continue;
         }
 
@@ -239,7 +291,7 @@ fn resolve_references(elements: &mut Vec<MarkdownElement>, refs: &HashMap<String
                 for item in items { resolve_refs_in_text(item, refs); }
                 continue;
             }
-            MarkdownElement::UnorderedList { items } => {
+            MarkdownElement::UnorderedList { items, .. } => {
                 for item in items { resolve_refs_in_text(item, refs); }
                 continue;
             }
@@ -363,6 +415,17 @@ fn is_setext_underline(lines: &[&str], idx: usize) -> bool {
 
 fn is_unordered_list_item(line: &str) -> bool {
     line.starts_with("* ") || line.starts_with("- ") || line.starts_with("+ ")
+}
+
+fn is_unordered_list_item_nested(line: &str) -> bool {
+    line.starts_with("    * ") || line.starts_with("    - ") || line.starts_with("    + ")
+}
+
+fn is_ordered_list_item_nested(line: &str) -> Option<u64> {
+    let dot_pos = line.find(". ")?;
+    if dot_pos < 4 { return None; }
+    let num_part = line[4..dot_pos].trim();
+    num_part.parse::<u64>().ok()
 }
 
 fn is_ordered_list_item(line: &str) -> Option<u64> {
@@ -745,7 +808,7 @@ mod tests {
     fn parse_doc_unordered_list() {
         let elems = parse_document("- one\n- two\n- three\n");
         match &elems[0] {
-            MarkdownElement::UnorderedList { items } => {
+            MarkdownElement::UnorderedList { items, .. } => {
                 assert_eq!(items.len(), 3);
                 assert_eq!(items[0], "one");
             }
@@ -757,7 +820,7 @@ mod tests {
     fn parse_doc_ordered_list() {
         let elems = parse_document("1. one\n2. two\n");
         match &elems[0] {
-            MarkdownElement::OrderedList { items, start } => {
+            MarkdownElement::OrderedList { items, start, .. } => {
                 assert_eq!(*start, 1);
                 assert_eq!(items.len(), 2);
             }

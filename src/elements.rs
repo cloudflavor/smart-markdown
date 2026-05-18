@@ -18,9 +18,11 @@ pub enum MarkdownElement {
     OrderedList {
         items: Vec<String>,
         start: u64,
+        depth: u8,
     },
     UnorderedList {
         items: Vec<String>,
+        depth: u8,
     },
     Table(TableDef),
     HtmlBlock {
