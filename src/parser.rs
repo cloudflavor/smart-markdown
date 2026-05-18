@@ -139,6 +139,29 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
             continue;
         }
 
+        // Indented code block (4+ spaces or tab)
+        if line.starts_with("    ") || (line.starts_with('\t') && line.len() > 1) {
+            let mut code_lines = Vec::new();
+            while i < lines.len() {
+                let l = lines[i];
+                if let Some(stripped) = l.strip_prefix("    ") {
+                    code_lines.push(stripped.to_string());
+                } else if let Some(stripped) = l.strip_prefix('\t') {
+                    code_lines.push(stripped.to_string());
+                } else if l.is_empty() {
+                    code_lines.push(String::new());
+                } else {
+                    break;
+                }
+                i += 1;
+            }
+            elements.push(MarkdownElement::CodeBlock {
+                language: None,
+                lines: code_lines,
+            });
+            continue;
+        }
+
         // Paragraph
         let mut para_lines = Vec::new();
         while i < lines.len() {
@@ -153,6 +176,8 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
                 || is_unordered_list_item(l.trim())
                 || is_ordered_list_item(l.trim()).is_some()
                 || is_setext_underline(&lines, i)
+                || l.starts_with("    ")
+                || (l.starts_with('\t') && l.len() > 1)
             {
                 break;
             }
@@ -652,5 +677,49 @@ mod tests {
     fn is_setext_underline_short() {
         let lines: Vec<&str> = vec!["Title", "==", ""];
         assert!(!is_setext_underline(&lines, 1));
+    }
+
+    #[test]
+    fn parse_doc_indented_code_block() {
+        let elems = parse_document("    code line 1\n    code line 2\n");
+        match &elems[0] {
+            MarkdownElement::CodeBlock { language, lines } => {
+                assert!(language.is_none());
+                assert_eq!(lines, &["code line 1", "code line 2"]);
+            }
+            _ => panic!("expected code block, got {:?}", elems),
+        }
+    }
+
+    #[test]
+    fn parse_doc_indented_code_block_tab() {
+        let elems = parse_document("\tcode line 1\n\tcode line 2\n");
+        match &elems[0] {
+            MarkdownElement::CodeBlock { language, lines } => {
+                assert!(language.is_none());
+                assert_eq!(lines, &["code line 1", "code line 2"]);
+            }
+            _ => panic!("expected code block"),
+        }
+    }
+
+    #[test]
+    fn parse_doc_indented_code_with_blank_line() {
+        let elems = parse_document("    code line 1\n\n    code line 2\n");
+        match &elems[0] {
+            MarkdownElement::CodeBlock { language, lines } => {
+                assert!(language.is_none());
+                assert_eq!(lines, &["code line 1", "", "code line 2"]);
+            }
+            _ => panic!("expected code block"),
+        }
+    }
+
+    #[test]
+    fn parse_doc_indented_code_not_consumed_by_paragraph() {
+        let elems = parse_document("text\n    code\n");
+        assert_eq!(elems.len(), 2);
+        assert!(matches!(elems[0], MarkdownElement::Paragraph { .. }));
+        assert!(matches!(elems[1], MarkdownElement::CodeBlock { .. }));
     }
 }
