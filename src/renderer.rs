@@ -7,7 +7,19 @@ const ITALIC: &str = "\x1b[3m";
 const STRIKE: &str = "\x1b[9m";
 const INVERSE: &str = "\x1b[7m";
 const UNDERLINE: &str = "\x1b[4m";
+const DIM: &str = "\x1b[2m";
 const MIN_COL_WIDTH: usize = 3;
+
+fn is_html_tag(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    matches!(lower.as_str(),
+        "b" | "i" | "u" | "s" | "em" | "strong" | "del" | "ins" |
+        "br" | "br/" | "hr" | "div" | "span" | "p" | "a" |
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" |
+        "ul" | "ol" | "li" | "table" | "tr" | "td" | "th" |
+        "pre" | "code" | "blockquote" | "img" | "sup" | "sub"
+    )
+}
 
 fn visible_width(s: &str) -> usize {
     let mut width = 0;
@@ -103,6 +115,18 @@ fn render_inline(text: &str) -> String {
                 i = end + 1; continue;
             }
         }
+        if chars[i] == '!' && i + 1 < len && chars[i + 1] == '[' {
+            if let Some(end_b) = find_single_closer(&chars, i + 2, ']') {
+                if end_b + 1 < len && chars[end_b + 1] == '(' {
+                    if let Some(end_p) = find_single_closer(&chars, end_b + 2, ')') {
+                        let inner: String = chars[i + 2..end_b].iter().collect();
+                        let alt = if inner.is_empty() { "img".to_string() } else { inner };
+                        out.push_str(DIM); out.push_str("[img: "); out.push_str(&alt); out.push_str("]"); out.push_str(RESET);
+                        i = end_p + 1; continue;
+                    }
+                }
+            }
+        }
         if chars[i] == '[' {
             if let Some(end_b) = find_single_closer(&chars, i + 1, ']') {
                 if end_b + 1 < len && chars[end_b + 1] == '(' {
@@ -122,6 +146,10 @@ fn render_inline(text: &str) -> String {
                     out.push_str(UNDERLINE);
                     out.push_str(content);
                     out.push_str(RESET);
+                    i += end + 2; continue;
+                }
+                let tag = content.trim_start_matches('/');
+                if is_html_tag(tag) {
                     i += end + 2; continue;
                 }
             }
