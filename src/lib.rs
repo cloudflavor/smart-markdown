@@ -1,12 +1,62 @@
+//! Parse and render Markdown to ANSI-styled terminal output.
+//!
+//! # Quick start
+//!
+//! One-shot rendering to a string:
+//!
+//! ```rust
+//! use smart_markdown::render_to_string;
+//!
+//! let output = render_to_string("# Hello\n\n**bold** and *italic*\n", 80);
+//! println!("{output}");
+//! ```
+//!
+//! Live in-place terminal rendering with cursor control:
+//!
+//! ```rust
+//! use smart_markdown::Markdown;
+//!
+//! let mut md = Markdown::parse("# Loading...\n\n*please wait*");
+//! md.render(); // prints to stdout with ANSI escape codes
+//!
+//! // Update content and re-render in-place
+//! // (requires modifying parsed elements — see append_to_cell, set_cell_content)
+//! ```
+//!
+//! Streaming LLM output:
+//!
+//! ```rust
+//! use smart_markdown::{StreamRenderer, ThemeMode, is_light_terminal};
+//!
+//! let width = 80;
+//! let theme = if is_light_terminal() { ThemeMode::Light } else { ThemeMode::Dark };
+//! let mut sr = StreamRenderer::new(width, theme)
+//!     .with_ascii_table_borders(true);
+//!
+//! // Feed chunks as they arrive from the LLM
+//! for line in sr.push("# Hello\n\n") {
+//!     println!("{line}");
+//! }
+//! for line in sr.push("*this is **bold** text") {
+//!     println!("{line}");
+//! }
+//! for line in sr.flush_remaining() {
+//!     println!("{line}");
+//! }
+//! ```
+
 mod elements;
 mod parser;
 mod renderer;
+mod stream_renderer;
 #[cfg(feature = "syntax-highlight")]
 pub mod highlight;
 
 use elements::*;
 use parser::parse_document;
 use renderer::render_element;
+
+pub use stream_renderer::StreamRenderer;
 
 #[cfg(feature = "syntax-highlight")]
 pub use highlight::ThemeMode;
@@ -15,6 +65,28 @@ pub use highlight::ThemeMode;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeMode { Dark, Light, Auto }
 
+/// A parsed Markdown document with support for live in-place terminal rendering.
+///
+/// `Markdown` parses markdown text into an internal element tree, then renders it
+/// with ANSI escape codes. It tracks line counts between renders so subsequent
+/// calls to [`render`](Self::render) overwrite the previous output in-place
+/// using terminal cursor control sequences.
+///
+/// # Examples
+///
+/// ```rust
+/// use smart_markdown::{Markdown, ThemeMode};
+///
+/// let mut md = Markdown::parse("## Status\n\n**Running...**")
+///     .theme_mode(ThemeMode::Dark)
+///     .code_theme("base16-ocean.dark");
+///
+/// md.render(); // outputs to stdout
+///
+/// // Update a table cell and re-render
+/// md.set_cell_content(0, 1, "new data");
+/// md.render(); // overwrites previous output in-place
+/// ```
 pub struct Markdown {
     elements: Vec<MarkdownElement>,
     last_width: usize,
@@ -25,6 +97,11 @@ pub struct Markdown {
 }
 
 impl Markdown {
+    /// Parse a markdown string into a `Markdown` document.
+    ///
+    /// Supports: headings (ATX and setext), paragraphs, fenced/indented code blocks,
+    /// blockquotes, ordered/unordered/task lists, tables, definition lists,
+    /// horizontal rules, HTML blocks, footnotes, and reference links.
     pub fn parse(text: &str) -> Self {
         Markdown {
             elements: parse_document(text),
@@ -36,21 +113,38 @@ impl Markdown {
         }
     }
 
+    /// Set the syntax highlighting theme mode.
+    ///
+    /// When the `syntax-highlight` feature is enabled (on by default),
+    /// this controls which syntect color theme is used for fenced code blocks.
+    /// - `ThemeMode::Dark` — "Base16 Eighties Dark"
+    /// - `ThemeMode::Light` — "Solarized (light)"
+    /// - `ThemeMode::Auto` — detects terminal background color at render time
     pub fn theme_mode(mut self, mode: ThemeMode) -> Self {
         self.theme_mode = mode;
         self
     }
 
+    /// Override the syntax highlighting theme by name.
+    ///
+    /// See [`highlight::list_themes`] for available theme names.
+    /// When the `syntax-highlight` feature is disabled, this has no effect.
     pub fn code_theme(mut self, theme: &str) -> Self {
         self.code_theme = Some(theme.to_string());
         self
     }
 
+    /// Returns `true` if the terminal width has changed since the last render.
+    ///
+    /// Useful for deciding whether to re-render on SIGWINCH.
     pub fn has_terminal_resized(&self) -> bool {
         let current = current_terminal_width();
         current != self.last_width && self.last_width > 0
     }
 
+    /// Append text to a table cell identified by row and column index.
+    ///
+    /// Panics if the document doesn't contain a table or the indices are out of bounds.
     pub fn append_to_cell(&mut self, row: usize, col: usize, text: &str) {
         for elem in &mut self.elements {
             if let MarkdownElement::Table(td) = elem {
@@ -62,6 +156,9 @@ impl Markdown {
         }
     }
 
+    /// Replace the content of a table cell identified by row and column index.
+    ///
+    /// Panics if the document doesn't contain a table or the indices are out of bounds.
     pub fn set_cell_content(&mut self, row: usize, col: usize, text: &str) {
         for elem in &mut self.elements {
             if let MarkdownElement::Table(td) = elem {
@@ -73,6 +170,11 @@ impl Markdown {
         }
     }
 
+    /// Render the document to stdout with ANSI escape codes.
+    ///
+    /// On first call, output is simply printed. On subsequent calls, the previous
+    /// output is overwritten in-place using cursor-up and line-clear sequences.
+    /// Lines that shrink between renders are properly cleared.
     pub fn render(&mut self) {
         let width = current_terminal_width();
         let mode = self.theme_mode;
@@ -112,12 +214,13 @@ impl Markdown {
     }
 }
 
-fn current_terminal_width() -> usize {
-    terminal_size::terminal_size()
-        .map(|(w, _)| w.0 as usize)
-        .unwrap_or(80)
-}
-
+/// Render a markdown string to a single `String` with ANSI styling.
+///
+/// This is a stateless convenience function that parses the input, renders
+/// each element, and joins with `\n`. For incremental rendering with terminal
+/// cursor control, use [`Markdown::render`] or [`StreamRenderer`].
+///
+/// Always uses `ThemeMode::Auto` and no custom code theme.
 pub fn render_to_string(markdown: &str, width: usize) -> String {
     let elements = parse_document(markdown);
     let mut output: Vec<String> = Vec::new();
@@ -125,6 +228,29 @@ pub fn render_to_string(markdown: &str, width: usize) -> String {
         output.extend(render_element(elem, width, ThemeMode::Auto, None));
     }
     output.join("\n")
+}
+
+fn current_terminal_width() -> usize {
+    terminal_size::terminal_size()
+        .map(|(w, _)| w.0 as usize)
+        .unwrap_or(80)
+}
+
+/// Returns `true` if the terminal background is light-colored.
+///
+/// Checks the `COLORFGBG` environment variable (set by many terminal
+/// emulators). Returns `false` if the variable is unset or unparseable,
+/// defaulting to a dark-background assumption.
+pub fn is_light_terminal() -> bool {
+    if let Ok(colorfgbg) = std::env::var("COLORFGBG") {
+        let parts: Vec<&str> = colorfgbg.split(';').collect();
+        if let Some(bg) = parts.get(1)
+            && let Ok(bg_num) = bg.parse::<u8>()
+        {
+            return bg_num >= 7;
+        }
+    }
+    false
 }
 
 #[cfg(test)]

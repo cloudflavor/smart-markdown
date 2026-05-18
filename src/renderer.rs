@@ -271,6 +271,16 @@ pub fn render_element(
     theme_mode: ThemeMode,
     code_theme: Option<&str>,
 ) -> Vec<String> {
+    render_element_with_options(elem, width, theme_mode, code_theme, false)
+}
+
+pub fn render_element_with_options(
+    elem: &MarkdownElement,
+    width: usize,
+    theme_mode: ThemeMode,
+    code_theme: Option<&str>,
+    ascii_table_borders: bool,
+) -> Vec<String> {
     match elem {
         MarkdownElement::BlankLine => vec![String::new()],
         MarkdownElement::HorizontalRule => vec!["─".repeat(width)],
@@ -280,7 +290,7 @@ pub fn render_element(
         MarkdownElement::Blockquote { text } => render_blockquote(text, width),
         MarkdownElement::OrderedList { items, start, depth } => render_ordered_list(items, *start, width, *depth),
         MarkdownElement::UnorderedList { items, depth } => render_unordered_list(items, width, *depth),
-        MarkdownElement::Table(td) => render_table(td, width),
+        MarkdownElement::Table(td) => render_table(td, width, ascii_table_borders),
         MarkdownElement::HtmlBlock { lines } => render_html_block(lines, width),
         MarkdownElement::TaskList { items, depth } => render_task_list(items, width, *depth),
         MarkdownElement::FootnoteSection { items } => render_footnote_section(items, width),
@@ -427,7 +437,7 @@ fn render_unordered_list(items: &[String], width: usize, depth: u8) -> Vec<Strin
     out
 }
 
-fn render_table(td: &TableDef, width: usize) -> Vec<String> {
+fn render_table(td: &TableDef, width: usize, ascii: bool) -> Vec<String> {
     let nc = td.headers.len();
     if nc == 0 { return vec![]; }
     let has_fill = td.has_fill_column();
@@ -464,37 +474,44 @@ fn render_table(td: &TableDef, width: usize) -> Vec<String> {
     let rl: Vec<Vec<Vec<String>>> = td.rows.iter().map(|row| {
         row.iter().enumerate().map(|(ci, c)| wrap_simple(c, col_w[ci])).collect()
     }).collect();
+
+    let (top_l, top_m, top_r, mid_l, mid_m, mid_r, bot_l, bot_m, bot_r, horiz, vert) = if ascii {
+        ('+', '+', '+', '+', '+', '+', '+', '+', '+', '-', '|')
+    } else {
+        ('┌', '┬', '┐', '├', '┼', '┤', '└', '┴', '┘', '─', '│')
+    };
+
     let mut out = Vec::new();
-    out.push(border(&col_w, '┌', '┬', '┐'));
+    out.push(border(&col_w, top_l, top_m, top_r, horiz));
     for li in 0..hl.iter().map(|l| l.len()).max().unwrap_or(1) {
-        let mut s = String::from("│");
+        let mut s = String::from(vert);
         for ci in 0..nc {
             let t = hl[ci].get(li).map(|l| l.as_str()).unwrap_or("");
             s.push_str(&pad_cell(t, col_w[ci], td.alignments.get(ci).copied().unwrap_or(Alignment::Left)));
-            s.push('│');
+            s.push(vert);
         }
         out.push(s);
     }
-    if !td.rows.is_empty() { out.push(border(&col_w, '├', '┼', '┤')); }
+    if !td.rows.is_empty() { out.push(border(&col_w, mid_l, mid_m, mid_r, horiz)); }
     for row in &rl {
         for li in 0..row.iter().map(|r| r.len()).max().unwrap_or(1) {
-            let mut s = String::from("│");
+            let mut s = String::from(vert);
             for (ci, cl) in row.iter().enumerate() {
                 let t = cl.get(li).map(|l| l.as_str()).unwrap_or("");
                 s.push_str(&pad_cell(t, col_w[ci], td.alignments.get(ci).copied().unwrap_or(Alignment::Left)));
-                s.push('│');
+                s.push(vert);
             }
             out.push(s);
         }
     }
-    out.push(border(&col_w, '└', '┴', '┘'));
+    out.push(border(&col_w, bot_l, bot_m, bot_r, horiz));
     out
 }
 
-fn border(widths: &[usize], left: char, mid: char, right: char) -> String {
+fn border(widths: &[usize], left: char, mid: char, right: char, horiz: char) -> String {
     let mut s = String::new(); s.push(left);
     for (i, &w) in widths.iter().enumerate() {
-        for _ in 0..(w + 2) { s.push('─'); }
+        for _ in 0..(w + 2) { s.push(horiz); }
         if i + 1 < widths.len() { s.push(mid); }
     }
     s.push(right); s
@@ -570,6 +587,7 @@ mod tests {
     #[test] fn render_code_block_no_lang() { assert_eq!(render_element(&MarkdownElement::CodeBlock{language:None,lines:vec!["x".into()]},80,ThemeMode::Dark,None), vec!["  x"]); }
     #[test] fn render_code_block_empty() { assert!(render_element(&MarkdownElement::CodeBlock{language:None,lines:vec![]},80,ThemeMode::Dark,None).is_empty()); }
     #[test] fn render_table_simple() { let td = TableDef{headers:vec!["a".into()],alignments:vec![Alignment::Left],rows:vec![vec!["1".into()]]}; let r = render_element(&MarkdownElement::Table(td),80,ThemeMode::Dark,None); assert!(r[0].contains("┌")); assert!(r.last().unwrap().contains("└")); }
+    #[test] fn render_table_simple_ascii() { let td = TableDef{headers:vec!["a".into()],alignments:vec![Alignment::Left],rows:vec![vec!["1".into()]]}; let r = render_table(&td, 80, true); assert!(r[0].contains("+")); assert!(!r[0].contains("┌")); }
     #[test] fn render_table_empty_no_panic() { assert!(render_element(&MarkdownElement::Table(TableDef{headers:vec![],alignments:vec![],rows:vec![]}),80,ThemeMode::Dark,None).is_empty()); }
     #[test] fn wrap_simple_empty() { assert_eq!(wrap_simple("", 80), vec![""]); }
     #[test] fn wrap_simple_wraps() { assert_eq!(wrap_simple("hello world", 6), vec!["hello", "world"]); }

@@ -1,3 +1,21 @@
+//! Syntax highlighting for fenced code blocks.
+//!
+//! This module provides syntect-based syntax highlighting, theme management,
+//! and terminal background detection. It is gated behind the `syntax-highlight`
+//! feature (enabled by default).
+//!
+//! # Built-in themes
+//!
+//! Seven themes are bundled with the crate:
+//!
+//! - `base16-eighties.dark` (default for dark mode)
+//! - `base16-ocean.dark`
+//! - `base16-mocha.dark`
+//! - `base16-ocean.light`
+//! - `InspiredGitHub`
+//! - `Solarized (dark)`
+//! - `Solarized (light)` (default for light mode)
+
 use std::sync::OnceLock;
 use syntect::highlighting::{Theme, ThemeSet};
 use syntect::parsing::SyntaxSet;
@@ -5,14 +23,21 @@ use syntect::parsing::SyntaxSet;
 static SYNTAX_SET: OnceLock<SyntaxSet> = OnceLock::new();
 static THEME_SET: OnceLock<ThemeSet> = OnceLock::new();
 
+/// Controls which syntax highlighting theme is applied to code blocks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeMode {
+    /// Dark background. Uses "Base16 Eighties Dark".
     Dark,
+    /// Light background. Uses "Solarized (light)".
     Light,
+    /// Detects terminal background color at render time using `terminal-colorsaurus`.
     Auto,
 }
 
 impl ThemeMode {
+    /// Detect the terminal background color using `terminal-colorsaurus`.
+    ///
+    /// Falls back to `ThemeMode::Dark` if detection fails.
     pub fn detect() -> Self {
         use terminal_colorsaurus::{theme_mode, QueryOptions};
         match theme_mode(QueryOptions::default()) {
@@ -23,14 +48,28 @@ impl ThemeMode {
     }
 }
 
+/// Returns the global syntax set (lazy-initialized).
+///
+/// Contains syntax definitions for all languages supported by syntect.
 pub fn syntax_set() -> &'static SyntaxSet {
     SYNTAX_SET.get_or_init(|| SyntaxSet::load_defaults_newlines())
 }
 
+/// Returns the global theme set (lazy-initialized).
+///
+/// Contains the seven bundled color themes.
 pub fn themes() -> &'static ThemeSet {
     THEME_SET.get_or_init(|| ThemeSet::load_defaults())
 }
 
+/// Lists the names of all available syntax highlighting themes.
+///
+/// ```rust
+/// # #[cfg(feature = "syntax-highlight")] {
+/// let themes = smart_markdown::highlight::list_themes();
+/// assert!(themes.contains(&"Solarized (dark)"));
+/// # }
+/// ```
 pub fn list_themes() -> Vec<&'static str> {
     themes().themes.keys().map(|k| k.as_str()).collect()
 }
@@ -52,6 +91,15 @@ fn resolve_theme(theme_mode: ThemeMode, custom: Option<&str>) -> &Theme {
     }
 }
 
+/// Highlight source code lines using syntect.
+///
+/// Returns `None` if the language is not recognized. On success, returns
+/// ANSI-escaped lines including a header bar and footer.
+///
+/// - `lang` — syntect language token (e.g. `"rust"`, `"python"`, `"bash"`)
+/// - `lines` — source lines to highlight
+/// - `theme_mode` — dark/light/auto theme selection
+/// - `custom_theme` — optional theme name override (see [`list_themes`])
 pub fn highlight_lines(
     lang: &str,
     lines: &[String],
