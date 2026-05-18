@@ -29,7 +29,29 @@ pub enum MarkdownElement {
         lines: Vec<String>,
     },
     HorizontalRule,
+    TaskList {
+        items: Vec<TaskItem>,
+        depth: u8,
+    },
+    FootnoteSection {
+        items: Vec<FootnoteDef>,
+    },
+    DefinitionList {
+        items: Vec<(String, Vec<String>)>,
+    },
     BlankLine,
+}
+
+#[derive(Debug, Clone)]
+pub struct TaskItem {
+    pub checked: bool,
+    pub text: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct FootnoteDef {
+    pub id: String,
+    pub text: String,
 }
 
 #[derive(Debug, Clone)]

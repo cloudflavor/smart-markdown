@@ -282,6 +282,9 @@ pub fn render_element(
         MarkdownElement::UnorderedList { items, depth } => render_unordered_list(items, width, *depth),
         MarkdownElement::Table(td) => render_table(td, width),
         MarkdownElement::HtmlBlock { lines } => render_html_block(lines, width),
+        MarkdownElement::TaskList { items, depth } => render_task_list(items, width, *depth),
+        MarkdownElement::FootnoteSection { items } => render_footnote_section(items, width),
+        MarkdownElement::DefinitionList { items } => render_definition_list(items, width),
     }
 }
 
@@ -319,6 +322,50 @@ fn render_html_block(lines: &[String], _width: usize) -> Vec<String> {
         if l.trim().is_empty() { String::new() }
         else { format!("{DIM}{}{RESET}", l) }
     }).collect()
+}
+
+fn render_task_list(items: &[TaskItem], width: usize, depth: u8) -> Vec<String> {
+    let indent = 4 * depth as usize;
+    let cw = width.saturating_sub(4 + indent);
+    let prefix_indent = " ".repeat(indent);
+    let mut out = Vec::new();
+    for item in items {
+        let mark = if item.checked { "☑" } else { "☐" };
+        for (wi, line) in wrap_ansi_words(&render_inline(&item.text), cw).iter().enumerate() {
+            if wi == 0 { out.push(format!("{prefix_indent}{mark} {line}")); }
+            else { out.push(format!("{prefix_indent}  {line}")); }
+        }
+    }
+    out
+}
+
+fn render_footnote_section(items: &[FootnoteDef], width: usize) -> Vec<String> {
+    let mut out = vec!["───".to_string(), String::new()];
+    for item in items {
+        let prefix = format!("[^{}]: ", item.id);
+        let pw = prefix.width();
+        let cw = width.saturating_sub(pw);
+        for (wi, line) in wrap_ansi_words(&render_inline(&item.text), cw).iter().enumerate() {
+            if wi == 0 { out.push(format!("{DIM}{prefix}{RESET}{line}")); }
+            else { out.push(format!("{}{line}", " ".repeat(pw))); }
+        }
+    }
+    out
+}
+
+fn render_definition_list(items: &[(String, Vec<String>)], width: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    for (term, defs) in items {
+        out.push(format!("{BOLD}{}{RESET}", render_inline(term)));
+        for def in defs {
+            let cw = width.saturating_sub(4);
+            for (wi, line) in wrap_ansi_words(&render_inline(def), cw).iter().enumerate() {
+                if wi == 0 { out.push(format!("  : {line}")); }
+                else { out.push(format!("    {line}")); }
+            }
+        }
+    }
+    out
 }
 
 fn render_code_block(

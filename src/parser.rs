@@ -5,6 +5,7 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
     let lines: Vec<&str> = markdown.lines().collect();
     let mut elements: Vec<MarkdownElement> = Vec::new();
     let mut refs: HashMap<String, String> = HashMap::new();
+    let mut footnotes: Vec<FootnoteDef> = Vec::new();
     let mut i = 0;
 
     while i < lines.len() {
@@ -109,6 +110,21 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
                 i += row_count + 2;
                 continue;
             }
+        }
+
+        // Task list
+        if is_task_list_item(trimmed) {
+            let mut items = Vec::new();
+            while i < lines.len() {
+                let l = lines[i];
+                let t = l.trim();
+                if !is_task_list_item(t) { break; }
+                let (checked, text) = parse_task_item(t);
+                items.push(TaskItem { checked, text: text.to_string() });
+                i += 1;
+            }
+            elements.push(MarkdownElement::TaskList { items, depth: 0 });
+            continue;
         }
 
         // Unordered list
@@ -242,6 +258,39 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
             continue;
         }
 
+        // Footnote definition [^1]: text
+        if let Some((id, text)) = is_footnote_def(trimmed) {
+            let mut fn_text = text;
+            let mut first = true;
+            i += 1;
+            while i < lines.len() && (lines[i].trim().starts_with("    ") || (lines[i].trim().is_empty() && i + 1 < lines.len() && lines[i + 1].trim().starts_with("    "))) {
+                if lines[i].trim().is_empty() && first { i += 1; continue; }
+                first = false;
+                fn_text.push(' ');
+                fn_text.push_str(lines[i].trim().trim_start());
+                i += 1;
+            }
+            footnotes.push(FootnoteDef { id, text: fn_text });
+            continue;
+        }
+
+        // Definition list
+        if is_definition_list_term(trimmed) && i + 1 < lines.len() && lines[i + 1].trim().starts_with(": ") {
+            let term = trimmed.to_string();
+            let mut defs = Vec::new();
+            i += 1;
+            while i < lines.len() {
+                let l = lines[i];
+                if l.trim().starts_with(": ") {
+                    defs.push(l.trim()[2..].to_string());
+                    i += 1;
+                } else if l.trim().is_empty() { i += 1; break; }
+                else { break; }
+            }
+            elements.push(MarkdownElement::DefinitionList { items: vec![(term, defs)] });
+            continue;
+        }
+
         // Paragraph
         let mut para_lines = Vec::new();
         while i < lines.len() {
@@ -275,6 +324,9 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
     }
 
     resolve_references(&mut elements, &refs);
+    if !footnotes.is_empty() {
+        elements.push(MarkdownElement::FootnoteSection { items: footnotes });
+    }
     elements
 }
 
@@ -298,6 +350,9 @@ fn resolve_references(elements: &mut Vec<MarkdownElement>, refs: &HashMap<String
             MarkdownElement::CodeBlock { .. }
             | MarkdownElement::Table(..)
             | MarkdownElement::HtmlBlock { .. }
+            | MarkdownElement::TaskList { .. }
+            | MarkdownElement::FootnoteSection { .. }
+            | MarkdownElement::DefinitionList { .. }
             | MarkdownElement::HorizontalRule
             | MarkdownElement::BlankLine => continue,
         };
@@ -380,6 +435,35 @@ fn is_horizontal_rule(line: &str) -> bool {
     }
     let all_same = |c: char| cleaned.chars().all(|ch| ch == c);
     all_same('-') || all_same('*') || all_same('_')
+}
+
+fn is_task_list_item(line: &str) -> bool {
+    line.starts_with("- [ ] ") || line.starts_with("- [x] ") || line.starts_with("- [X] ")
+        || line.starts_with("* [ ] ") || line.starts_with("* [x] ") || line.starts_with("* [X] ")
+}
+
+fn parse_task_item(line: &str) -> (bool, &str) {
+    let idx = line.find("] ").unwrap_or(0);
+    let checked = line[..idx].contains("[x]") || line[..idx].contains("[X]");
+    (checked, line[idx + 2..].trim())
+}
+
+fn is_footnote_def(line: &str) -> Option<(String, String)> {
+    if !line.starts_with("[^") { return None; }
+    let close = line.find("]:")?;
+    if close <= 2 { return None; }
+    let id = line[2..close].to_string();
+    let text = line[close + 2..].trim().to_string();
+    Some((id, text))
+}
+
+fn is_definition_list_term(line: &str) -> bool {
+    if line.starts_with('#') || line.starts_with('>') || line.starts_with('|')
+        || line.starts_with('-') || line.starts_with('*') || line.starts_with('`')
+        || line.is_empty() || is_horizontal_rule(line) {
+        return false;
+    }
+    true
 }
 
 fn is_html_block_start(line: &str) -> Option<String> {
