@@ -114,6 +114,18 @@ fn render_inline(text: &str) -> String {
                 }
             }
         }
+        if chars[i] == '<' {
+            let rest: String = chars[i + 1..].iter().collect();
+            if let Some(end) = rest.find('>') {
+                let content = &rest[..end];
+                if content.contains("://") || (content.contains('@') && !content.contains(' ')) {
+                    out.push_str(UNDERLINE);
+                    out.push_str(content);
+                    out.push_str(RESET);
+                    i += end + 2; continue;
+                }
+            }
+        }
         out.push(chars[i]); i += 1;
     }
     out
@@ -362,6 +374,9 @@ mod tests {
     #[test] fn inline_escaped_underscore_not_italic() { assert!(!render_inline(r"\_plain\_").contains("\x1b[3m")); }
     #[test] fn inline_escaped_backtick_not_code() { assert!(!render_inline(r"\`text\`").contains("\x1b[7m")); }
     #[test] fn inline_escaped_bracket_not_link() { assert!(!render_inline(r"\[text\](url)").contains("\x1b[4m")); }
+    #[test] fn inline_autolink_url() { assert!(render_inline("<https://example.com>").contains("\x1b[4mhttps://example.com\x1b[0m")); }
+    #[test] fn inline_autolink_email() { assert!(render_inline("<user@example.com>").contains("\x1b[4muser@example.com\x1b[0m")); }
+    #[test] fn inline_no_autolink_plain_angle() { assert_eq!(render_inline("<not a link>"), "<not a link>"); }
     #[test] fn render_horizontal_rule() { assert!(render_element(&MarkdownElement::HorizontalRule, 40, ThemeMode::Dark, None)[0].starts_with("─")); }
     #[test] fn render_blank_line() { assert_eq!(render_element(&MarkdownElement::BlankLine, 80, ThemeMode::Dark, None), vec![""]); }
     #[test] fn render_heading_h1() { let r = render_element(&MarkdownElement::Heading{level:1,text:"Title".into()},40,ThemeMode::Dark,None); assert_eq!(r.len(),1); assert!(r[0].contains("◆")); }
