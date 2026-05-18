@@ -3,7 +3,6 @@
 [![Crates.io](https://img.shields.io/crates/v/smart-markdown?label=crates.io)](https://crates.io/crates/smart-markdown)
 [![Docs](https://docs.rs/smart-markdown/badge.svg)](https://docs.rs/smart-markdown)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/cloudflavor/smart-markdown/blob/main/LICENSE)
-[![CI](https://github.com/cloudflavor/smart-markdown/actions/workflows/ci.yml/badge.svg)](https://github.com/cloudflavor/smart-markdown/actions/workflows/ci.yml)
 
 Parse and render Markdown to ANSI-styled terminal output with live in-place refresh.
 
