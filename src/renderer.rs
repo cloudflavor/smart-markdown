@@ -57,6 +57,10 @@ fn render_inline(text: &str) -> String {
     let mut out = String::with_capacity(text.len() * 2);
     let mut i = 0;
     while i < len {
+        if chars[i] == '\\' && i + 1 < len && chars[i + 1].is_ascii_punctuation() {
+            out.push(chars[i + 1]);
+            i += 2; continue;
+        }
         if i + 1 < len && chars[i] == '*' && chars[i + 1] == '*' {
             if let Some(end) = find_closer(&chars, i + 2, "**") {
                 let inner = render_inline(&chars[i + 2..end].iter().collect::<String>());
@@ -350,6 +354,14 @@ mod tests {
     #[test] fn inline_code() { assert!(render_inline("`code`").contains("\x1b[7m code \x1b[0m")); }
     #[test] fn inline_link() { assert!(render_inline("[link](url)").contains("\x1b[4mlink\x1b[0m")); }
     #[test] fn inline_nested_bold_italic() { let r = render_inline("***both***"); assert!(r.contains("\x1b[1m") || r.contains("\x1b[3m"), "***both*** got: {r}"); }
+    #[test] fn unescape_literal_backslash() { assert_eq!(render_inline(r"\*"), "*"); }
+    #[test] fn unescape_preserves_regular_text() { assert_eq!(render_inline("hello"), "hello"); }
+    #[test] fn unescape_multiple_escapes() { assert_eq!(render_inline(r"\*\`\_\\"), "*`_\\"); }
+    #[test] fn unescape_does_not_escape_non_punct() { assert_eq!(render_inline(r"\a"), r"\a"); }
+    #[test] fn inline_escaped_asterisk_not_bold() { assert!(!render_inline(r"\*not bold\*").contains("\x1b[1m")); }
+    #[test] fn inline_escaped_underscore_not_italic() { assert!(!render_inline(r"\_plain\_").contains("\x1b[3m")); }
+    #[test] fn inline_escaped_backtick_not_code() { assert!(!render_inline(r"\`text\`").contains("\x1b[7m")); }
+    #[test] fn inline_escaped_bracket_not_link() { assert!(!render_inline(r"\[text\](url)").contains("\x1b[4m")); }
     #[test] fn render_horizontal_rule() { assert!(render_element(&MarkdownElement::HorizontalRule, 40, ThemeMode::Dark, None)[0].starts_with("─")); }
     #[test] fn render_blank_line() { assert_eq!(render_element(&MarkdownElement::BlankLine, 80, ThemeMode::Dark, None), vec![""]); }
     #[test] fn render_heading_h1() { let r = render_element(&MarkdownElement::Heading{level:1,text:"Title".into()},40,ThemeMode::Dark,None); assert_eq!(r.len(),1); assert!(r[0].contains("◆")); }
