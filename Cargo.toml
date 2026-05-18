@@ -1,6 +1,6 @@
 [package]
 name = "smart-markdown"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 authors = ["Victor Palade <victor@cloudflavor.io>"]
 description = "Parse and render Markdown to ANSI-styled terminal output with live in-place refresh"
@@ -12,7 +12,9 @@ documentation = "https://docs.rs/smart-markdown"
 [dependencies]
 terminal_size = "0.4"
 unicode-width = "0.2"
-syntect = { version = "5.2", optional = true, default-features = false, features = ["default-fancy"] }
+syntect = { version = "5.2", optional = true, default-features = false, features = [
+  "default-fancy",
+] }
 terminal-colorsaurus = "1.0"
 
 [features]
