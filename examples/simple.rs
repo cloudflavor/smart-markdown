@@ -14,7 +14,7 @@ A rust crate that **renders markdown** to the terminal with *full* inline format
 
 ## Features
 
-- Headings with setext underline style
+- Headings with unicode symbol prefixes
 - **Bold**, *italic*, ~~strikethrough~~, and `inline code`
 - [Links](https://example.com) rendered with underline
 - Lists and blockquotes
@@ -85,5 +85,122 @@ func main() {
     fmt.Println(greet)
 }
 ```
+
+---
+
+### Backslash Escapes
+
+Use a backslash to escape formatting characters:
+
+\*this is not bold\* — \_not italic\_ — \`not code\` — \[not a link\]
+
+---
+
+### Indented Code Blocks
+
+A code block can also be created by indenting lines with 4 spaces:
+
+    fn main() {
+        println!("Hello from indented code!");
+    }
+
+---
+
+### Reference-Style Links
+
+Visit the [Rust website][rust] for documentation.
+
+[rust]: https://www.rust-lang.org
+
+---
+
+### Autolinks
+
+Project URLs like <https://github.com> and emails like <hello@example.com> are auto-detected and rendered as underlined links.
+
+---
+
+### Images
+
+Here is an image: ![Rust Logo](https://example.com/rust.png)
+
+---
+
+### HTML Inline & Blocks
+
+Inline HTML tags like <b>bold</b>, <i>italic</i>, <u>underline</u>, and <br> line breaks are stripped from output.
+
+<div>
+  <p>This HTML block is rendered as dimmed text.</p>
+</div>
+
+---
+
+### Nested Lists
+
+- Level 1 item
+- Another level 1
+    - Level 2 sub-item
+    - Another level 2
+        1. Level 3 ordered
+        2. Another ordered
+
+---
+
+### Task Lists
+
+- [x] Complete the parser
+- [x] Add inline formatting
+- [ ] Write documentation
+- [ ] Publish to crates.io
+
+---
+
+### Highlight / Mark
+
+This feature allows you to ==highlight== important text inline.
+
+---
+
+### Subscript & Superscript
+
+Water is H~2~O, and the formula for area is x^2^ + y^2^ = r^2^.
+
+---
+
+### Inline Math
+
+The quadratic formula is $x = (-b \pm \sqrt{b^2 - 4ac}) / 2a$.
+
+---
+
+### Emoji Shortcodes
+
+Common emoji shortcodes are expanded: :rocket: :fire: :tada: :sparkles:
+
+Built with :heart: using Rust.
+
+---
+
+### Footnotes
+
+The Rust programming language[^1] is known for its memory safety[^2].
+
+[^1]: Rust was first released in 2015 by Mozilla Research.
+
+[^2]: Memory safety is achieved through ownership and borrowing, without a garbage collector.
+
+---
+
+### Definition Lists
+
+Rust
+: A systems programming language focused on safety and performance.
+: First stable release in 2015.
+
+Markdown
+: A lightweight markup language for formatting text.
+
+---
 
 "##;

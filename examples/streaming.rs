@@ -12,7 +12,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          | test    | pending |                                 |\n\
          | deploy  | pending |                                 |\n\
          \n\
-         _Live streaming table update demo_"
+         _Live streaming table update demo_\n\n\
+         \n\
+         ### Task Status\n\n\
+         - [x] Compile source\n\
+         - [x] Run unit tests\n\
+         - [ ] Integration tests\n\
+         - [ ] Deploy to staging\n\
+         \n\
+         See the pipeline logs or visit <https://ci.example.com>\n\
+         for detailed build output.\n"
     );
 
     println!("\nStreaming Markdown Demo\n-----------------------\n");
