@@ -1,8 +1,10 @@
 use crate::elements::*;
+use std::collections::HashMap;
 
 pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
     let lines: Vec<&str> = markdown.lines().collect();
     let mut elements: Vec<MarkdownElement> = Vec::new();
+    let mut refs: HashMap<String, String> = HashMap::new();
     let mut i = 0;
 
     while i < lines.len() {
@@ -162,6 +164,13 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
             continue;
         }
 
+        // Reference link definition [label]: /url
+        if let Some((label, url)) = try_parse_refdef(trimmed) {
+            refs.insert(label, url);
+            i += 1;
+            continue;
+        }
+
         // Paragraph
         let mut para_lines = Vec::new();
         while i < lines.len() {
@@ -194,7 +203,102 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
         i += 1;
     }
 
+    resolve_references(&mut elements, &refs);
     elements
+}
+
+fn resolve_references(elements: &mut Vec<MarkdownElement>, refs: &HashMap<String, String>) {
+    if refs.is_empty() {
+        return;
+    }
+    for elem in elements.iter_mut() {
+        let text: &mut String = match elem {
+            MarkdownElement::Heading { text, .. } => text,
+            MarkdownElement::Paragraph { text } => text,
+            MarkdownElement::Blockquote { text } => text,
+            MarkdownElement::OrderedList { items, .. } => {
+                for item in items { resolve_refs_in_text(item, refs); }
+                continue;
+            }
+            MarkdownElement::UnorderedList { items } => {
+                for item in items { resolve_refs_in_text(item, refs); }
+                continue;
+            }
+            MarkdownElement::CodeBlock { .. }
+            | MarkdownElement::Table(..)
+            | MarkdownElement::HorizontalRule
+            | MarkdownElement::BlankLine => continue,
+        };
+        resolve_refs_in_text(text, refs);
+    }
+}
+
+fn resolve_refs_in_text(text: &mut String, refs: &HashMap<String, String>) {
+    let chars: Vec<char> = text.chars().collect();
+    let mut result = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '[' {
+            if let Some(end_b) = find_char(&chars, i + 1, ']') {
+                let inner: String = chars[i + 1..end_b].iter().collect();
+                if inner.contains('[') || inner.contains('(') {
+                    result.push('[');
+                    i += 1;
+                    continue;
+                }
+                if end_b + 1 < chars.len() && chars[end_b + 1] == '[' {
+                    if let Some(end_r) = find_char(&chars, end_b + 2, ']') {
+                        let ref_label: String = chars[end_b + 2..end_r].iter().collect();
+                        let label = if ref_label.is_empty() { &inner } else { &ref_label };
+                        let label_norm = label.to_lowercase();
+                        if let Some(url) = refs.get(&label_norm) {
+                            result.push_str(&format!("[{inner}]({url})"));
+                            i = end_r + 1;
+                            continue;
+                        }
+                    }
+                }
+                result.push('[');
+                i += 1;
+                continue;
+            }
+        }
+        result.push(chars[i]);
+        i += 1;
+    }
+    *text = result;
+}
+
+fn try_parse_refdef(line: &str) -> Option<(String, String)> {
+    if !line.starts_with('[') {
+        return None;
+    }
+    if let Some(b) = line.find("]:") {
+        let label = line[1..b].trim().to_lowercase();
+        if label.is_empty() || label.contains('\n') {
+            return None;
+        }
+        let rest = line[b + 2..].trim();
+        if rest.is_empty() {
+            return None;
+        }
+        let url = rest.split_whitespace().next().unwrap_or("");
+        if url.starts_with('<') && url.ends_with('>') {
+            return Some((label, url[1..url.len() - 1].to_string()));
+        }
+        Some((label, url.to_string()))
+    } else {
+        None
+    }
+}
+
+fn find_char(chars: &[char], start: usize, c: char) -> Option<usize> {
+    for (i, &ch) in chars.iter().enumerate().skip(start) {
+        if ch == c && (i == 0 || chars[i - 1] != '\\') {
+            return Some(i);
+        }
+    }
+    None
 }
 
 fn is_horizontal_rule(line: &str) -> bool {

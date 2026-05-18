@@ -263,4 +263,22 @@ mod tests {
         let empties = result.lines().filter(|l| l.is_empty()).count();
         assert!(empties >= 1);
     }
+
+    #[test]
+    fn parse_reference_link() {
+        let result = render_to_string("[text][ref]\n\n[ref]: https://example.com\n", 80);
+        assert!(result.contains("\x1b[4mtext\x1b[0m"));
+    }
+
+    #[test]
+    fn parse_reference_link_implicit() {
+        let result = render_to_string("[text][]\n\n[text]: https://example.com\n", 80);
+        assert!(result.contains("\x1b[4mtext\x1b[0m"));
+    }
+
+    #[test]
+    fn reference_link_case_insensitive() {
+        let result = render_to_string("[text][REF]\n\n[ref]: https://example.com\n", 80);
+        assert!(result.contains("\x1b[4mtext\x1b[0m"));
+    }
 }
