@@ -21,6 +21,63 @@ fn is_html_tag(name: &str) -> bool {
     )
 }
 
+fn resolve_emoji(text: &str) -> Option<(&str, String)> {
+    if !text.starts_with(':') { return None; }
+    if let Some(end) = text[1..].find(':') {
+        let shortcode = &text[0..end + 2];
+        let name = &text[1..end + 1];
+        let emoji = match name {
+            "smile" | "smiley" => "😊",
+            "heart" => "❤",
+            "rocket" => "🚀",
+            "warning" => "⚠",
+            "check" | "white_check_mark" => "✅",
+            "x" => "❌",
+            "star" => "⭐",
+            "fire" => "🔥",
+            "info" | "information_source" => "ℹ",
+            "bug" => "🐛",
+            "tada" => "🎉",
+            "lock" => "🔒",
+            "unlock" => "🔓",
+            "key" => "🔑",
+            "bulb" | "lightbulb" => "💡",
+            "wrench" => "🔧",
+            "hammer" => "🔨",
+            "gear" => "⚙",
+            "book" => "📖",
+            "pencil" => "✏",
+            "memo" => "📝",
+            "mail" | "email" => "📧",
+            "link" => "🔗",
+            "clock" => "🕐",
+            "hourglass" => "⏳",
+            "question" => "❓",
+            "exclamation" | "bang" => "❗",
+            "arrow_right" => "→",
+            "arrow_left" => "←",
+            "arrow_up" => "↑",
+            "arrow_down" => "↓",
+            "muscle" => "💪",
+            "package" => "📦",
+            "eyes" => "👀",
+            "sparkles" => "✨",
+            "zap" => "⚡",
+            "+1" | "thumbsup" => "👍",
+            "-1" | "thumbsdown" => "👎",
+            "ok" | "ok_hand" => "👌",
+            "construction" => "🚧",
+            "beetle" => "🪲",
+            "truck" => "🚚",
+            "recycle" => "♻",
+            _ => return None,
+        };
+        Some((shortcode, emoji.to_string()))
+    } else {
+        None
+    }
+}
+
 fn visible_width(s: &str) -> usize {
     let mut width = 0;
     let mut in_escape = false;
@@ -101,11 +158,46 @@ fn render_inline(text: &str) -> String {
                 i = end + 1; continue;
             }
         }
+        if i + 1 < len && chars[i] == '=' && chars[i + 1] == '=' {
+            if let Some(end) = find_closer(&chars, i + 2, "==") {
+                let inner = render_inline(&chars[i + 2..end].iter().collect::<String>());
+                out.push_str(INVERSE); out.push_str(&inner); out.push_str(RESET);
+                i = end + 2; continue;
+            }
+        }
+        if chars[i] == '^' && (i == 0 || chars[i - 1] != '^') {
+            if let Some(end) = find_single_closer(&chars, i + 1, '^') {
+                let inner: String = chars[i + 1..end].iter().collect();
+                out.push_str("{^"); out.push_str(&inner); out.push('}');
+                i = end + 1; continue;
+            }
+        }
         if i + 1 < len && chars[i] == '~' && chars[i + 1] == '~' {
             if let Some(end) = find_closer(&chars, i + 2, "~~") {
                 let inner = render_inline(&chars[i + 2..end].iter().collect::<String>());
                 out.push_str(STRIKE); out.push_str(&inner); out.push_str(RESET);
                 i = end + 2; continue;
+            }
+        }
+        if chars[i] == '~' && (i + 1 >= len || chars[i + 1] != '~') && (i == 0 || chars[i - 1] != '~') {
+            if let Some(end) = find_single_closer(&chars, i + 1, '~') {
+                let inner: String = chars[i + 1..end].iter().collect();
+                out.push_str("{_"); out.push_str(&inner); out.push('}');
+                i = end + 1; continue;
+            }
+        }
+        if chars[i] == '$' {
+            if let Some(end) = find_single_closer(&chars, i + 1, '$') {
+                let inner: String = chars[i + 1..end].iter().collect();
+                out.push_str(DIM); out.push_str(&inner); out.push_str(RESET);
+                i = end + 1; continue;
+            }
+        }
+        if chars[i] == ':' {
+            let rest: String = chars[i..].iter().collect();
+            if let Some((shortcode, emoji)) = resolve_emoji(&rest) {
+                out.push_str(&emoji);
+                i += shortcode.len(); continue;
             }
         }
         if chars[i] == '`' {
