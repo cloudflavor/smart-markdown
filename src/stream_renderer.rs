@@ -206,6 +206,27 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
         return (String::new(), text.to_string());
     }
 
+    // Guard: incomplete table — header + separator present but no data rows yet
+    if lines.len() >= 2
+        && lines[0].trim().starts_with('|')
+        && lines[0].trim().ends_with('|')
+        && lines[1].trim().starts_with('|')
+        && lines[1].trim().ends_with('|')
+    {
+        let sep = lines[1].trim();
+        let is_separator = sep
+            .chars()
+            .filter(|&c| c != ' ' && c != '|' && c != '-' && c != ':')
+            .count()
+            == 0;
+        if is_separator {
+            let data_lines = lines.iter().skip(2).filter(|l| !l.trim().is_empty()).count();
+            if data_lines == 0 {
+                return (String::new(), text.to_string());
+            }
+        }
+    }
+
     // Check for definition list — needs the term line + at least one ": " definition line
     if let Some(def_end) = find_complete_definition_list_end(&lines) {
         let end_pos = text
@@ -214,6 +235,14 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
             .map(|(idx, _)| idx)
             .unwrap_or(text.len());
         return (text[..end_pos].to_string(), trim_leading_newlines(&text[end_pos..]));
+    }
+
+    // Guard: incomplete definition list — term present but no ": " definition line yet
+    if lines.len() >= 2
+        && is_definition_list_term(lines[0].trim())
+        && !lines[1].trim().starts_with(": ")
+    {
+        return (String::new(), text.to_string());
     }
 
     // Check for HTML block — starts with a tag like <div>, needs closing </div> or blank line
@@ -226,6 +255,11 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
         return (text[..end_pos].to_string(), trim_leading_newlines(&text[end_pos..]));
     }
 
+    // Guard: incomplete HTML block — opening tag present but no closing tag or blank line
+    if is_html_block_tag(lines[0].trim()) {
+        return (String::new(), text.to_string());
+    }
+
     // Check for indented code block — followed by non-indented, non-empty line or blank line
     if let Some(code_end) = find_complete_indented_code_end(&lines) {
         let end_pos = text
@@ -234,6 +268,13 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
             .map(|(idx, _)| idx)
             .unwrap_or(text.len());
         return (text[..end_pos].to_string(), trim_leading_newlines(&text[end_pos..]));
+    }
+
+    // Guard: incomplete indented code block — first line is indented but no end marker yet
+    if (lines[0].starts_with("    ") || (lines[0].starts_with('\t') && lines[0].len() > 1))
+        && lines.len() == 1
+    {
+        return (String::new(), text.to_string());
     }
 
     // Check for complete lists (ordered, unordered, task) — a list ends when a non-list line appears
@@ -246,6 +287,11 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
         return (text[..end_pos].to_string(), trim_leading_newlines(&text[end_pos..]));
     }
 
+    // Guard: incomplete list — first line is a list item but no terminator yet
+    if is_any_list_item(lines[0].trim()) {
+        return (String::new(), text.to_string());
+    }
+
     // Check for footnote definitions — they can be multiline (continuation lines indented)
     if let Some(fn_end) = find_complete_footnote_end(&lines) {
         let end_pos = text
@@ -254,6 +300,11 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
             .map(|(idx, _)| idx)
             .unwrap_or(text.len());
         return (text[..end_pos].to_string(), trim_leading_newlines(&text[end_pos..]));
+    }
+
+    // Guard: incomplete footnote — [^label]: line present but continuation/content still arriving
+    if is_footnote_line(lines[0].trim()) {
+        return (String::new(), text.to_string());
     }
 
     // Single-line elements: headings, horizontal rules, blockquotes (single line), paragraphs
@@ -495,6 +546,58 @@ fn find_complete_footnote_end(lines: &[&str]) -> Option<usize> {
         }
     }
     None
+}
+
+fn is_definition_list_term(line: &str) -> bool {
+    let l = line.trim();
+    !l.starts_with('#') && !l.starts_with('>') && !l.starts_with('|')
+        && !l.starts_with('-') && !l.starts_with('*') && !l.starts_with('`')
+        && !l.is_empty()
+}
+
+fn is_html_block_tag(line: &str) -> bool {
+    let l = line.trim();
+    if !l.starts_with('<') {
+        return false;
+    }
+    let rest = &l[1..];
+    let tag_end = rest.find(|c: char| c == '>' || c.is_whitespace());
+    let Some(tag_end) = tag_end else { return false };
+    let tag = &rest[..tag_end];
+    let lower = tag.to_lowercase();
+    matches!(
+        lower.as_str(),
+        "div" | "pre" | "table" | "script" | "style" | "section"
+            | "article" | "nav" | "footer" | "header" | "aside" | "main"
+            | "blockquote" | "form" | "fieldset" | "details" | "dialog"
+            | "figure" | "figcaption" | "dl" | "ol" | "ul" | "h1" | "h2"
+            | "h3" | "h4" | "h5" | "h6"
+    )
+}
+
+fn is_any_list_item(line: &str) -> bool {
+    let l = line.trim();
+    // Unordered
+    if l.starts_with("* ") || l.starts_with("- ") || l.starts_with("+ ") {
+        return true;
+    }
+    // Task
+    if l.starts_with("- [ ] ") || l.starts_with("- [x] ") || l.starts_with("- [X] ")
+        || l.starts_with("* [ ] ") || l.starts_with("* [x] ") || l.starts_with("* [X] ")
+    {
+        return true;
+    }
+    // Ordered
+    l.find(". ").map_or(false, |pos| l[..pos].parse::<u64>().is_ok())
+}
+
+fn is_footnote_line(line: &str) -> bool {
+    let l = line.trim();
+    if !l.starts_with("[^") {
+        return false;
+    }
+    let close = l.find("]:");
+    close.map_or(false, |c| c > 2)
 }
 
 #[cfg(test)]
