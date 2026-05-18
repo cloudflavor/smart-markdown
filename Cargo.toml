@@ -1,0 +1,18 @@
+[package]
+name = "smart-markdown"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+terminal_size = "0.4"
+unicode-width = "0.2"
+syntect = { version = "5.2", optional = true, default-features = false, features = ["default-fancy"] }
+terminal-colorsaurus = "1.0"
+
+[features]
+default = ["syntax-highlight"]
+syntax-highlight = ["syntect"]
+
+[[example]]
+name = "streaming"
+path = "examples/streaming.rs"
