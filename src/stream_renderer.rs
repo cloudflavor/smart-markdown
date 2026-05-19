@@ -199,13 +199,17 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
     }
 
     // Check for table. A table has: header line, separator line, then rows.
-    // It's complete when a terminator follows data rows.
+    // Complete when a terminator follows data rows, or when data rows are
+    // present and the buffer ends (LLM streams don't add trailing blank lines).
     if let Some(table_end) = find_complete_table_end(&lines) {
-        let end_pos = text
-            .char_indices()
-            .nth(text.lines().take(table_end).map(|l| l.len() + 1).sum::<usize>().saturating_sub(1))
-            .map(|(idx, _)| idx)
-            .unwrap_or(text.len());
+        let end_pos = if table_end == lines.len() {
+            text.len()
+        } else {
+            text.char_indices()
+                .nth(text.lines().take(table_end).map(|l| l.len() + 1).sum::<usize>().saturating_sub(1))
+                .map(|(idx, _)| idx)
+                .unwrap_or(text.len())
+        };
         return (text[..end_pos].to_string(), trim_leading_newlines(&text[end_pos..]));
     }
 
@@ -431,7 +435,11 @@ fn find_complete_table_end(lines: &[&str]) -> Option<usize> {
             return Some(i);
         }
     }
-    None
+    if seen_data {
+        Some(lines.len())
+    } else {
+        None
+    }
 }
 
 fn find_complete_definition_list_end(lines: &[&str]) -> Option<usize> {
@@ -707,8 +715,7 @@ mod tests {
     #[test]
     fn test_stream_renderer_table() {
         let mut sr = StreamRenderer::new(80, ThemeMode::Dark);
-        sr.push("| a | b |\n|---|---|\n| 1 | 2 |\n");
-        let lines = sr.flush_remaining();
+        let lines = sr.push("| a | b |\n|---|---|\n| 1 | 2 |\n");
         assert!(!lines.is_empty());
         assert!(lines.iter().any(|l| l.contains('│') || l.contains('+')));
     }
@@ -716,8 +723,7 @@ mod tests {
     #[test]
     fn test_stream_renderer_ascii_borders() {
         let mut sr = StreamRenderer::new(80, ThemeMode::Dark).with_ascii_table_borders(true);
-        sr.push("| a | b |\n|---|---|\n| 1 | 2 |\n");
-        let lines = sr.flush_remaining();
+        let lines = sr.push("| a | b |\n|---|---|\n| 1 | 2 |\n");
         assert!(lines.iter().any(|l| l.contains('+')));
     }
 
