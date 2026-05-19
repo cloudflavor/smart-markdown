@@ -163,18 +163,16 @@ fn split_at_complete_boundary(text: &str) -> (String, String) {
     }
 
     // Find the last double-newline (blank line) boundary — safe for most elements,
-    // but must not split a table (header|sep\n\ndata would emit a zero-row table, then
-    // orphan the data rows).
+    // but must not split a table (header|sep without data rows would emit a
+    // zero-row border box, then orphan subsequent content).
     if let Some(pos) = text.rfind("\n\n") {
         let prefix = &text[..pos];
-        let suffix = &text[pos + 2..];
         if let Some(last_line) = prefix.lines().last()
             && is_table_separator(last_line.trim())
-            && suffix.lines().next().is_some_and(|l| l.trim().starts_with('|'))
         {
             return (String::new(), text.to_string());
         }
-        return (prefix.to_string(), trim_leading_newlines(suffix));
+        return (prefix.to_string(), trim_leading_newlines(&text[pos + 2..]));
     }
 
     // Check for completed fenced code block (``` or ~~~).
