@@ -715,15 +715,19 @@ mod tests {
     #[test]
     fn test_stream_renderer_table() {
         let mut sr = StreamRenderer::new(80, ThemeMode::Dark);
-        let lines = sr.push("| a | b |\n|---|---|\n| 1 | 2 |\n");
-        assert!(!lines.is_empty());
+        assert!(sr.push("| a | b |\n").is_empty(), "header alone should buffer");
+        assert!(sr.push("|---|---|\n").is_empty(), "header+sep should buffer");
+        let lines = sr.push("| 1 | 2 |\n");
+        assert!(!lines.is_empty(), "table with data rows should emit");
         assert!(lines.iter().any(|l| l.contains('│') || l.contains('+')));
     }
 
     #[test]
     fn test_stream_renderer_ascii_borders() {
         let mut sr = StreamRenderer::new(80, ThemeMode::Dark).with_ascii_table_borders(true);
-        let lines = sr.push("| a | b |\n|---|---|\n| 1 | 2 |\n");
+        sr.push("| a | b |\n");
+        sr.push("|---|---|\n");
+        let lines = sr.push("| 1 | 2 |\n");
         assert!(lines.iter().any(|l| l.contains('+')));
     }
 
