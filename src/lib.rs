@@ -365,6 +365,15 @@ mod tests {
     }
 
     #[test]
+    fn indented_table_render() {
+        let input = "  | Name | Desc |\n  |---|---|\n  | A | B |\n";
+        let result = render_to_string(input, 80);
+        assert!(result.contains("┌"), "no top border: {result}");
+        assert!(result.contains("Name"), "no Name header: {result}");
+        assert!(result.contains("A"), "no data A: {result}");
+    }
+
+    #[test]
     fn table_alignment_center() {
         let result = render_to_string("| a |\n|:---:|\n| 1 |\n", 80);
         assert!(result.contains("│"));
