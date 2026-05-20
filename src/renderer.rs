@@ -707,10 +707,18 @@ fn render_table(td: &TableDef, width: usize, ascii: bool) -> Vec<String> {
         }
         out.push(s);
     }
+    // Add separator between header and data rows if there are data rows
     if !td.rows.is_empty() {
         out.push(border(&col_w, mid_l, mid_m, mid_r, horiz));
     }
-    for row in &rl {
+    
+    // Render data rows with separators between them (not before first, not after last)  
+    let num_data_rows = rl.len();
+    for (ri, row) in rl.iter().enumerate() {
+        // Track if we actually rendered any lines for this row
+        let mut rendered_any_lines = false;
+        
+        // Render all wrapped lines for this row
         for li in 0..row.iter().map(|r| r.len()).max().unwrap_or(1) {
             let mut s = String::from(vert);
             for (ci, cl) in row.iter().enumerate() {
@@ -722,9 +730,23 @@ fn render_table(td: &TableDef, width: usize, ascii: bool) -> Vec<String> {
                 ));
                 s.push(vert);
             }
-            out.push(s);
+            // DEFENSIVE FIX: Skip phantom empty rows that contain only whitespace and borders
+            let has_visible_content = s.chars().any(|c| c != ' ' && c != '│');
+            if has_visible_content {
+                out.push(s);
+                rendered_any_lines = true;
+            }
+        }
+        
+        // Add row separator ONLY between consecutive data rows that have visible content
+        // That is: after row 0 if there's a row 1, after row 1 if there's a row 2, etc.
+        // But only if we actually rendered content from this row
+        if rendered_any_lines && num_data_rows > 1 && ri < num_data_rows - 1 {
+            out.push(border(&col_w, mid_l, mid_m, mid_r, horiz));
         }
     }
+    
+    // Add bottom border
     out.push(border(&col_w, bot_l, bot_m, bot_r, horiz));
     out
 }
