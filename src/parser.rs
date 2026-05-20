@@ -22,14 +22,22 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
         if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
             let fence_char = &trimmed[..1];
             let language = trimmed[3..].trim();
-            let language = if language.is_empty() { None } else { Some(language.to_string()) };
+            let language = if language.is_empty() {
+                None
+            } else {
+                Some(language.to_string())
+            };
 
             let mut code_lines = Vec::new();
             i += 1;
             while i < lines.len() {
                 let l = lines[i];
-                if l.trim().starts_with(fence_char) && l.trim().len() >= 3
-                    && l.trim().chars().take(3).all(|c| c.to_string() == *fence_char)
+                if l.trim().starts_with(fence_char)
+                    && l.trim().len() >= 3
+                    && l.trim()
+                        .chars()
+                        .take(3)
+                        .all(|c| c.to_string() == *fence_char)
                 {
                     i += 1;
                     break;
@@ -76,7 +84,10 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
         // ATX heading
         if trimmed.starts_with('#') {
             let level = trimmed.chars().take_while(|&c| c == '#').count() as u8;
-            if level <= 6 && trimmed.len() > level as usize && trimmed.as_bytes()[level as usize] == b' ' {
+            if level <= 6
+                && trimmed.len() > level as usize
+                && trimmed.as_bytes()[level as usize] == b' '
+            {
                 let text = trimmed[level as usize..].trim().to_string();
                 elements.push(MarkdownElement::Heading { level, text });
                 i += 1;
@@ -103,13 +114,15 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
         }
 
         // Table
-        if trimmed.starts_with('|') && trimmed.ends_with('|')
-            && let Some(table) = try_parse_table(&lines, i) {
-                let row_count = table.rows.len();
-                elements.push(MarkdownElement::Table(table));
-                i += row_count + 2;
-                continue;
-            }
+        if trimmed.starts_with('|')
+            && trimmed.ends_with('|')
+            && let Some(table) = try_parse_table(&lines, i)
+        {
+            let row_count = table.rows.len();
+            elements.push(MarkdownElement::Table(table));
+            i += row_count + 2;
+            continue;
+        }
 
         // Task list
         if is_task_list_item(trimmed) {
@@ -117,9 +130,14 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
             while i < lines.len() {
                 let l = lines[i];
                 let t = l.trim();
-                if !is_task_list_item(t) { break; }
+                if !is_task_list_item(t) {
+                    break;
+                }
                 let (checked, text) = parse_task_item(t);
-                items.push(TaskItem { checked, text: text.to_string() });
+                items.push(TaskItem {
+                    checked,
+                    text: text.to_string(),
+                });
                 i += 1;
             }
             elements.push(MarkdownElement::TaskList { items, depth: 0 });
@@ -143,23 +161,35 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
                 let mut nitems = Vec::new();
                 while i < lines.len() {
                     let l = lines[i];
-                    if !is_unordered_list_item_nested(l) { break; }
+                    if !is_unordered_list_item_nested(l) {
+                        break;
+                    }
                     nitems.push(strip_list_marker(&l[4..]).to_string());
                     i += 1;
                 }
-                elements.push(MarkdownElement::UnorderedList { items: nitems, depth: 1 });
+                elements.push(MarkdownElement::UnorderedList {
+                    items: nitems,
+                    depth: 1,
+                });
             }
 
             if i < lines.len()
-                && let Some(_start) = is_ordered_list_item_nested(lines[i]) {
+                && let Some(_start) = is_ordered_list_item_nested(lines[i])
+            {
                 let mut nitems = Vec::new();
                 while i < lines.len() {
                     let l = lines[i];
-                    if is_ordered_list_item_nested(l).is_none() { break; }
+                    if is_ordered_list_item_nested(l).is_none() {
+                        break;
+                    }
                     nitems.push(strip_list_marker(&l[4..]).to_string());
                     i += 1;
                 }
-                elements.push(MarkdownElement::OrderedList { items: nitems, start: 1, depth: 1 });
+                elements.push(MarkdownElement::OrderedList {
+                    items: nitems,
+                    start: 1,
+                    depth: 1,
+                });
             }
             continue;
         }
@@ -175,29 +205,45 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
                 items.push(strip_list_marker(l.trim()).to_string());
                 i += 1;
             }
-            elements.push(MarkdownElement::OrderedList { items, start, depth: 0 });
+            elements.push(MarkdownElement::OrderedList {
+                items,
+                start,
+                depth: 0,
+            });
 
             while i < lines.len() && is_unordered_list_item_nested(lines[i]) {
                 let mut nitems = Vec::new();
                 while i < lines.len() {
                     let l = lines[i];
-                    if !is_unordered_list_item_nested(l) { break; }
+                    if !is_unordered_list_item_nested(l) {
+                        break;
+                    }
                     nitems.push(strip_list_marker(&l[4..]).to_string());
                     i += 1;
                 }
-                elements.push(MarkdownElement::UnorderedList { items: nitems, depth: 1 });
+                elements.push(MarkdownElement::UnorderedList {
+                    items: nitems,
+                    depth: 1,
+                });
             }
 
             if i < lines.len()
-                && let Some(_start) = is_ordered_list_item_nested(lines[i]) {
+                && let Some(_start) = is_ordered_list_item_nested(lines[i])
+            {
                 let mut nitems = Vec::new();
                 while i < lines.len() {
                     let l = lines[i];
-                    if is_ordered_list_item_nested(l).is_none() { break; }
+                    if is_ordered_list_item_nested(l).is_none() {
+                        break;
+                    }
                     nitems.push(strip_list_marker(&l[4..]).to_string());
                     i += 1;
                 }
-                elements.push(MarkdownElement::OrderedList { items: nitems, start: 1, depth: 1 });
+                elements.push(MarkdownElement::OrderedList {
+                    items: nitems,
+                    start: 1,
+                    depth: 1,
+                });
             }
             continue;
         }
@@ -214,7 +260,10 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
                     i += 1;
                     break;
                 }
-                if l.trim().is_empty() { i += 1; break; }
+                if l.trim().is_empty() {
+                    i += 1;
+                    break;
+                }
                 i += 1;
             }
             elements.push(MarkdownElement::HtmlBlock { lines: html_lines });
@@ -256,8 +305,16 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
             let mut fn_text = text;
             let mut first = true;
             i += 1;
-            while i < lines.len() && (lines[i].trim().starts_with("    ") || (lines[i].trim().is_empty() && i + 1 < lines.len() && lines[i + 1].trim().starts_with("    "))) {
-                if lines[i].trim().is_empty() && first { i += 1; continue; }
+            while i < lines.len()
+                && (lines[i].trim().starts_with("    ")
+                    || (lines[i].trim().is_empty()
+                        && i + 1 < lines.len()
+                        && lines[i + 1].trim().starts_with("    ")))
+            {
+                if lines[i].trim().is_empty() && first {
+                    i += 1;
+                    continue;
+                }
                 first = false;
                 fn_text.push(' ');
                 fn_text.push_str(lines[i].trim().trim_start());
@@ -268,7 +325,10 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
         }
 
         // Definition list
-        if is_definition_list_term(trimmed) && i + 1 < lines.len() && lines[i + 1].trim().starts_with(": ") {
+        if is_definition_list_term(trimmed)
+            && i + 1 < lines.len()
+            && lines[i + 1].trim().starts_with(": ")
+        {
             let term = trimmed.to_string();
             let mut defs = Vec::new();
             i += 1;
@@ -277,10 +337,16 @@ pub fn parse_document(markdown: &str) -> Vec<MarkdownElement> {
                 if l.trim().starts_with(": ") {
                     defs.push(l.trim()[2..].to_string());
                     i += 1;
-                } else if l.trim().is_empty() { i += 1; break; }
-                else { break; }
+                } else if l.trim().is_empty() {
+                    i += 1;
+                    break;
+                } else {
+                    break;
+                }
             }
-            elements.push(MarkdownElement::DefinitionList { items: vec![(term, defs)] });
+            elements.push(MarkdownElement::DefinitionList {
+                items: vec![(term, defs)],
+            });
             continue;
         }
 
@@ -333,11 +399,15 @@ fn resolve_references(elements: &mut [MarkdownElement], refs: &HashMap<String, S
             MarkdownElement::Paragraph { text } => text,
             MarkdownElement::Blockquote { text } => text,
             MarkdownElement::OrderedList { items, .. } => {
-                for item in items { resolve_refs_in_text(item, refs); }
+                for item in items {
+                    resolve_refs_in_text(item, refs);
+                }
                 continue;
             }
             MarkdownElement::UnorderedList { items, .. } => {
-                for item in items { resolve_refs_in_text(item, refs); }
+                for item in items {
+                    resolve_refs_in_text(item, refs);
+                }
                 continue;
             }
             MarkdownElement::CodeBlock { .. }
@@ -359,28 +429,35 @@ fn resolve_refs_in_text(text: &mut String, refs: &HashMap<String, String>) {
     let mut i = 0;
     while i < chars.len() {
         if chars[i] == '['
-            && let Some(end_b) = find_char(&chars, i + 1, ']') {
-                let inner: String = chars[i + 1..end_b].iter().collect();
-                if inner.contains('[') || inner.contains('(') {
-                    result.push('[');
-                    i += 1;
-                    continue;
-                }
-                if end_b + 1 < chars.len() && chars[end_b + 1] == '['
-                    && let Some(end_r) = find_char(&chars, end_b + 2, ']') {
-                        let ref_label: String = chars[end_b + 2..end_r].iter().collect();
-                        let label = if ref_label.is_empty() { &inner } else { &ref_label };
-                        let label_norm = label.to_lowercase();
-                        if let Some(url) = refs.get(&label_norm) {
-                            result.push_str(&format!("[{inner}]({url})"));
-                            i = end_r + 1;
-                            continue;
-                        }
-                    }
+            && let Some(end_b) = find_char(&chars, i + 1, ']')
+        {
+            let inner: String = chars[i + 1..end_b].iter().collect();
+            if inner.contains('[') || inner.contains('(') {
                 result.push('[');
                 i += 1;
                 continue;
             }
+            if end_b + 1 < chars.len()
+                && chars[end_b + 1] == '['
+                && let Some(end_r) = find_char(&chars, end_b + 2, ']')
+            {
+                let ref_label: String = chars[end_b + 2..end_r].iter().collect();
+                let label = if ref_label.is_empty() {
+                    &inner
+                } else {
+                    &ref_label
+                };
+                let label_norm = label.to_lowercase();
+                if let Some(url) = refs.get(&label_norm) {
+                    result.push_str(&format!("[{inner}]({url})"));
+                    i = end_r + 1;
+                    continue;
+                }
+            }
+            result.push('[');
+            i += 1;
+            continue;
+        }
         result.push(chars[i]);
         i += 1;
     }
@@ -429,8 +506,12 @@ fn is_horizontal_rule(line: &str) -> bool {
 }
 
 fn is_task_list_item(line: &str) -> bool {
-    line.starts_with("- [ ] ") || line.starts_with("- [x] ") || line.starts_with("- [X] ")
-        || line.starts_with("* [ ] ") || line.starts_with("* [x] ") || line.starts_with("* [X] ")
+    line.starts_with("- [ ] ")
+        || line.starts_with("- [x] ")
+        || line.starts_with("- [X] ")
+        || line.starts_with("* [ ] ")
+        || line.starts_with("* [x] ")
+        || line.starts_with("* [X] ")
 }
 
 fn parse_task_item(line: &str) -> (bool, &str) {
@@ -440,18 +521,28 @@ fn parse_task_item(line: &str) -> (bool, &str) {
 }
 
 fn is_footnote_def(line: &str) -> Option<(String, String)> {
-    if !line.starts_with("[^") { return None; }
+    if !line.starts_with("[^") {
+        return None;
+    }
     let close = line.find("]:")?;
-    if close <= 2 { return None; }
+    if close <= 2 {
+        return None;
+    }
     let id = line[2..close].to_string();
     let text = line[close + 2..].trim().to_string();
     Some((id, text))
 }
 
 fn is_definition_list_term(line: &str) -> bool {
-    if line.starts_with('#') || line.starts_with('>') || line.starts_with('|')
-        || line.starts_with('-') || line.starts_with('*') || line.starts_with('`')
-        || line.is_empty() || is_horizontal_rule(line) {
+    if line.starts_with('#')
+        || line.starts_with('>')
+        || line.starts_with('|')
+        || line.starts_with('-')
+        || line.starts_with('*')
+        || line.starts_with('`')
+        || line.is_empty()
+        || is_horizontal_rule(line)
+    {
         return false;
     }
     true
@@ -466,11 +557,10 @@ fn is_html_block_start(line: &str) -> Option<String> {
     let tag = &rest[..tag_end];
     let lower = tag.to_lowercase();
     match lower.as_str() {
-        "div" | "pre" | "table" | "script" | "style" | "section"
-        | "article" | "nav" | "footer" | "header" | "aside" | "main"
-        | "blockquote" | "form" | "fieldset" | "details" | "dialog"
-        | "figure" | "figcaption" | "dl" | "ol" | "ul" | "h1" | "h2"
-        | "h3" | "h4" | "h5" | "h6" => Some(tag.to_string()),
+        "div" | "pre" | "table" | "script" | "style" | "section" | "article" | "nav" | "footer"
+        | "header" | "aside" | "main" | "blockquote" | "form" | "fieldset" | "details"
+        | "dialog" | "figure" | "figcaption" | "dl" | "ol" | "ul" | "h1" | "h2" | "h3" | "h4"
+        | "h5" | "h6" => Some(tag.to_string()),
         _ => None,
     }
 }
@@ -498,7 +588,9 @@ fn is_unordered_list_item_nested(line: &str) -> bool {
 
 fn is_ordered_list_item_nested(line: &str) -> Option<u64> {
     let dot_pos = line.find(". ")?;
-    if dot_pos < 4 { return None; }
+    if dot_pos < 4 {
+        return None;
+    }
     let num_part = line[4..dot_pos].trim();
     num_part.parse::<u64>().ok()
 }
@@ -768,7 +860,10 @@ mod tests {
         // backslash consumes the pipe, it becomes a literal char, then real | splits
         let cells = split_row("| a \\| b | c |");
         assert_eq!(cells.len(), 2);
-        assert!(cells[0].contains('|'), "escaped pipe should appear as literal |");
+        assert!(
+            cells[0].contains('|'),
+            "escaped pipe should appear as literal |"
+        );
     }
 
     // -- Parse table tests --

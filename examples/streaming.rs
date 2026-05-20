@@ -21,7 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          - [ ] Deploy to staging\n\
          \n\
          See the pipeline logs or visit <https://ci.example.com>\n\
-         for detailed build output.\n"
+         for detailed build output.\n",
     );
 
     println!("\nStreaming Markdown Demo\n-----------------------\n");

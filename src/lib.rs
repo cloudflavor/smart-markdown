@@ -23,7 +23,7 @@
 //! // (requires modifying parsed elements — see append_to_cell, set_cell_content)
 //! ```
 //!
-//! Streaming LLM output:
+//! Streaming LLM output with real-time table updates:
 //!
 //! ```rust
 //! use smart_markdown::{StreamRenderer, ThemeMode, is_light_terminal};
@@ -37,7 +37,17 @@
 //! for line in sr.push("# Hello\n\n") {
 //!     println!("{line}");
 //! }
-//! for line in sr.push("*this is **bold** text") {
+//! for line in sr.push("| Name | Value |\n") {
+//!     println!("{line}");
+//! }
+//! for line in sr.push("|------|-------|\n") {
+//!     println!("{line}");
+//! }
+//! // Table will render and re-render as new rows are added
+//! for line in sr.push("| CPU  | 45%   |\n") {
+//!     println!("{line}");
+//! }
+//! for line in sr.push("| Mem  | 67%   |\n") {
 //!     println!("{line}");
 //! }
 //! for line in sr.flush_remaining() {
@@ -46,11 +56,11 @@
 //! ```
 
 mod elements;
+#[cfg(feature = "syntax-highlight")]
+pub mod highlight;
 mod parser;
 mod renderer;
 mod stream_renderer;
-#[cfg(feature = "syntax-highlight")]
-pub mod highlight;
 
 use elements::*;
 use parser::parse_document;
@@ -63,7 +73,11 @@ pub use highlight::ThemeMode;
 
 #[cfg(not(feature = "syntax-highlight"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ThemeMode { Dark, Light, Auto }
+pub enum ThemeMode {
+    Dark,
+    Light,
+    Auto,
+}
 
 /// A parsed Markdown document with support for live in-place terminal rendering.
 ///
@@ -204,7 +218,10 @@ impl Markdown {
                 println!();
             }
             if self.last_rendered_lines > new_line_count {
-                print!("\x1b[{}A", self.last_rendered_lines.saturating_sub(new_line_count));
+                print!(
+                    "\x1b[{}A",
+                    self.last_rendered_lines.saturating_sub(new_line_count)
+                );
             }
         }
 

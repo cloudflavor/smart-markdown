@@ -39,7 +39,7 @@ impl ThemeMode {
     ///
     /// Falls back to `ThemeMode::Dark` if detection fails.
     pub fn detect() -> Self {
-        use terminal_colorsaurus::{theme_mode, QueryOptions};
+        use terminal_colorsaurus::{QueryOptions, theme_mode};
         match theme_mode(QueryOptions::default()) {
             Ok(terminal_colorsaurus::ThemeMode::Dark) => ThemeMode::Dark,
             Ok(terminal_colorsaurus::ThemeMode::Light) => ThemeMode::Light,
@@ -76,9 +76,10 @@ pub fn list_themes() -> Vec<&'static str> {
 
 fn resolve_theme(theme_mode: ThemeMode, custom: Option<&str>) -> &Theme {
     if let Some(name) = custom
-        && let Some(theme) = themes().themes.get(name) {
-            return theme;
-        }
+        && let Some(theme) = themes().themes.get(name)
+    {
+        return theme;
+    }
     let resolved = match theme_mode {
         ThemeMode::Auto => ThemeMode::detect(),
         other => other,
@@ -265,7 +266,8 @@ mod tests {
     #[test]
     fn highlight_lines_custom_theme() {
         let lines: Vec<String> = vec!["let x = 1;".into()];
-        let result = highlight_lines("rust", &lines, ThemeMode::Dark, Some("base16-ocean.dark")).unwrap();
+        let result =
+            highlight_lines("rust", &lines, ThemeMode::Dark, Some("base16-ocean.dark")).unwrap();
         assert!(!result.is_empty());
     }
 
