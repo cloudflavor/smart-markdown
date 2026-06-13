@@ -1,7 +1,7 @@
-use crate::ThemeMode;
 use crate::elements::{Alignment, MarkdownElement, TableDef};
 use crate::parser::parse_document;
 use crate::renderer::render_element_with_options;
+use crate::{ThemeMode, current_terminal_width};
 
 /// State for tracking a table while rows are still being streamed.
 #[derive(Debug, Clone)]
@@ -325,6 +325,12 @@ pub struct StreamRenderer {
     rendered_count: usize,
     /// Tracks the current incomplete table being streamed
     current_table: Option<TableState>,
+}
+
+impl Default for StreamRenderer {
+    fn default() -> Self {
+        StreamRenderer::new(current_terminal_width(), ThemeMode::Auto)
+    }
 }
 
 impl StreamRenderer {

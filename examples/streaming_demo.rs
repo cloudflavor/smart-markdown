@@ -1,10 +1,11 @@
-use smart_markdown::{StreamRenderer, ThemeMode};
+use smart_markdown::StreamRenderer;
 use std::io::{self, Write};
 use std::thread;
 use std::time::Duration;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut sr = StreamRenderer::new(80, ThemeMode::Dark);
+    //let mut sr = StreamRenderer::new(80, smart_markdown::ThemeMode::Dark);
+    let mut sr = StreamRenderer::default();
 
     println!(
         "Streaming Markdown Demo with Table Updates\n----------------------------------------\n"
